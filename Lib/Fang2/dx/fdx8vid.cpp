@@ -234,17 +234,20 @@ static const _D3DDepthFmtInfo_t _aD3DDepthFmtInfo[] = {
 	D3DFMT_D32,				32,		0,		0,
 #endif
 
-	D3DFMT_D24S8,			24,		8,		0,
+	// The Xbox build preferred D16. On PC that leaves too little depth
+	// precision for the close geometry (the octagonal doors z-fight), so
+	// prefer the 24-bit formats and only fall back to D16.
+	D3DFMT_D24S8,			24,		8,		(FANG_PLATFORM_WIN ? 3 : 0),
 
 #if FANG_PLATFORM_WIN
-	D3DFMT_D24X4S4,			24,		4,		0,
+	D3DFMT_D24X4S4,			24,		4,		(FANG_PLATFORM_WIN ? 2 : 0),
 #endif
 
 #if FANG_PLATFORM_WIN
-	D3DFMT_D24X8,			24,		0,		0,
+	D3DFMT_D24X8,			24,		0,		(FANG_PLATFORM_WIN ? 1 : 0),
 #endif
 
-	D3DFMT_D16,				16,		0,		1,
+	D3DFMT_D16,				16,		0,		(FANG_PLATFORM_WIN ? 0 : 1),
 	D3DFMT_D16_LOCKABLE,	16,		0,		0,
 
 #if FANG_PLATFORM_WIN
@@ -635,10 +638,21 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo )
 			if( bEnforceFlags && ( ( pM->nFlags & FVID_MODEFLAG_WINDOWED ) != 0 ) != bWantWindowed ) continue;
 
 			if( pM->nColorBits == pWinInfo->VidMode.nColorBits ) {
-				// Exact colour depth match...
-				pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[i];
-				bHaveResolutionMatch = TRUE;
-				break;
+				// Exact colour depth match. Keep scanning: the same
+				// resolution/colour is enumerated once per depth format, and
+				// D16 is first in the Xbox table. On PC D16 z-fights the
+				// close door geometry, so take the deepest/stencil-richest
+				// exact-colour entry instead of breaking on the first hit.
+				nBestColour = pWinInfo->VidMode.nColorBits;
+				if( !bHaveResolutionMatch ||
+					pCurVidModeInfo->VidMode.nColorBits != pWinInfo->VidMode.nColorBits ||
+					pM->nDepthBits > pCurVidModeInfo->VidMode.nDepthBits ||
+					( pM->nDepthBits == pCurVidModeInfo->VidMode.nDepthBits &&
+					  pM->nStencilBits > pCurVidModeInfo->VidMode.nStencilBits ) ) {
+					pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[i];
+					bHaveResolutionMatch = TRUE;
+				}
+				continue;
 			}
 
 			if( !bHaveResolutionMatch || pM->nColorBits > nBestColour ) {
