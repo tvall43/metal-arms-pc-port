@@ -104,6 +104,11 @@ private:
 		f32 fRechargeRate;					// Rate at which the weapon will recharge (this % per second)
 		f32 fOORechargeRate;
 
+		// Retail w_laser.csv field 10: the laser's per-shot aim perturb in
+		// world-space units. XBE 0x001431d0 passes this straight into the
+		// tracer spawner (0x00142290) for normal bolts.
+		f32 fAimPerturb;
+
 		f32 fRocketSpeed;					// Rocket's linear speed
 		f32 fTracerLength;					// The length of the tracer in the world.
 		f32 fTracerWidth;					// The width of the tracer in the world.
@@ -144,9 +149,14 @@ private:
 		FParticle_DefHandle_t hRetailBurstParticle;
 		FParticle_DefHandle_t hRetailEndParticle;
 
+		// Retail w_laser.csv field 20: the charged-burst aim perturb. The
+		// retail value is zero (bursts are exact), but keep it data-driven.
+		f32 fAimPerturbBurst;
+
 		// Retail L2 charge/burst timing, energy and burst tracer shape.
-		// Columns: 35 (cooldown), 36 (pre-charge delay), 37 (charge time),
-		// 39/40 (ready and post-burst energy), 22-24 (burst shape).
+		// Columns (0-based): 34 (cooldown), 35 (pre-charge delay), 36
+		// (charge time), 38/40 (ready and post-burst energy), 21-23 (burst
+		// shape).
 		f32 fRetailBurstCooldown;
 		f32 fRetailChargeDelay;
 		f32 fRetailChargeTime;
