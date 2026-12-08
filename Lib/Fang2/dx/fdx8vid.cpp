@@ -2544,7 +2544,11 @@ static BOOL _CreateWindow( void )
 
 		if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
 		{
-			nWindowStyle = WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_MINIMIZEBOX | WS_SYSMENU;
+			// Windowed mode is a real desktop window: allow dragging the
+			// border and the maximize button. The backbuffer keeps the
+			// configured render size and D3D8's windowed Present stretches it
+			// to the client area, so this does not change game resolution.
+			nWindowStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
 		} 
 		else 
 		{
@@ -3204,6 +3208,17 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 		else 
 		{
 			_bMinimized = FALSE;
+
+			// Windowed mode can be resized/maximized from the desktop. Keep
+			// the client rect and the fallback mouse-recenter point in sync;
+			// the D3D8 backbuffer stays at its configured size and Present
+			// stretches it across the new client area.
+			if( _bReady && ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) )
+			{
+				GetClientRect( _hWnd, &_ClientRect );
+				_nCursorX = ( _ClientRect.right - _ClientRect.left ) >> 1;
+				_nCursorY = ( _ClientRect.bottom - _ClientRect.top ) >> 1;
+			}
 		}
 		break;
 
