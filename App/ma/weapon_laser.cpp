@@ -347,6 +347,8 @@ const FGameData_TableEntry_t CWeaponLaser::m_aUserPropVocab[] = {
 };
 
 
+// Field indices are zero-based columns in w_laser.csv. Entry 9 is the normal
+// aim perturb (CSV field 10) and entry 19 is the burst aim perturb (field 20).
 static const u8 _aUserPropFieldMap[] = {
 	0, 7, 23, 8, 43, 56, 13, 44, 15, 26, 9, 10, 11, 12, 34, 46, 14,
 	2, 1, 20, 21, 59, 60, 61, 62, 65, 66, 67, 68, 70, 71,
