@@ -45,11 +45,14 @@
 // MinDistanceFraction: fraction of an emitter's own fRadiusOuter used as its
 //     DirectSound 3D minimum (full-volume) distance; beyond that the model is
 //     1/d, and the 1.0 foot default put a 90ft dialog emitter at -40dB.
+//     Retail XBE _ApplyRealEmittersChanges (0x0025cc80) uses
+//     flMinDistance = fRadiusOuter * 0.2; the 0.25 default here was an
+//     ear-tuned approximation, not the retail value.
 extern f32 FAudio_f2DVolumeScale;
 extern f32 FAudio_fMinDistanceFraction;
 
 #define FAUDIO_DEFAULT_2D_VOLUME_SCALE			( 0.3f )
-#define FAUDIO_DEFAULT_MIN_DISTANCE_FRACTION	( 0.25f )
+#define FAUDIO_DEFAULT_MIN_DISTANCE_FRACTION	( 0.2f )
 
 typedef enum {
 	FAUDIO_NO_ERROR	=	0,

@@ -462,6 +462,12 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 
 	FDX8_SAFE_RELEASE( poDSBufferPrimary );
 	_poDSRealListener->SetDistanceFactor( FMATH_FEET2METERS( 1.0f ), DS3D_IMMEDIATE );
+	// Retail XBE faudio_Install (0x0025eaf0) sets the 3D defaults to
+	// 0.3048 feet->metres, rolloff 4.0 (0x40800000) and doppler 1.0. The PC
+	// DirectSound exposes rolloff/doppler on the listener rather than the
+	// per-buffer DS3DBUFFER, so mirror them here.
+	_poDSRealListener->SetRolloffFactor( 4.0f, DS3D_IMMEDIATE );
+	_poDSRealListener->SetDopplerFactor( 1.0f, DS3D_IMMEDIATE );
 	//
 	////
 
@@ -4088,25 +4094,22 @@ void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 						_oDSEmitterAttributes.vVelocity.y = _oTempVec3A_Velocity.y;
 						_oDSEmitterAttributes.vVelocity.z = _oTempVec3A_Velocity.z;
 
-						// Radius, Doppler.						
-						// DirectSound attenuates a 3D buffer with an inverse distance
-						// model: once distance > flMinDistance the gain is
-						// flMinDistance / distance (MSDN: full volume at 1 unit, half at
-						// 2, a quarter at 4).  flMinDistance therefore used to sit at
-						// DS3D_DEFAULTMINDISTANCE (1 foot), which put every world sound
-						// 20-40dB down at the distances this game plays at (15-150 feet):
-						// bot dialog, enemy gunfire and footsteps were all inaudible while
-						// the 2D player-owned sounds, which get no attenuation at all,
-						// were loud.  Scale it from the emitter's own audible radius so a
-						// sound is full volume through the near quarter of its radius,
-						// then falls off to 0.25 at flMaxDistance, where the buffer's
-						// DSBCAPS_MUTE3DATMAXDISTANCE takes over.
+						// Radius. Retail XBE _ApplyRealEmittersChanges
+						// (0x0025cc80) sets flMinDistance = fRadiusOuter * 0.2
+						// (_DAT_003444b8 = 0.2f) and flMaxDistance =
+						// fRadiusOuter. Do not clamp the minimum to the
+						// DirectSound 1-foot default:
+						// retail does not, and the clamp made min > max for the
+						// small-radius emitters.
 						_oDSEmitterAttributes.flMinDistance = FAudio_fMinDistanceFraction * poVirtualEmitter->fRadiusOuter;
-						if( _oDSEmitterAttributes.flMinDistance < DS3D_DEFAULTMINDISTANCE )
+						if( _oDSEmitterAttributes.flMinDistance < 0.0001f )
 						{
-							_oDSEmitterAttributes.flMinDistance = DS3D_DEFAULTMINDISTANCE;
+							_oDSEmitterAttributes.flMinDistance = 0.0001f;
 						}
 						_oDSEmitterAttributes.flMaxDistance = poVirtualEmitter->fRadiusOuter;
+						// Xbox applies per-buffer doppler here; the PC
+						// IDirectSound3DBuffer has no doppler field, so the
+						// listener's 1.0 default remains.
 
 						if( poVirtualEmitter->poRealEmitter->poDS3DBuffer ) {
 							poVirtualEmitter->poRealEmitter->poDS3DBuffer->SetAllParameters( &_oDSEmitterAttributes, DS3D_DEFERRED );
