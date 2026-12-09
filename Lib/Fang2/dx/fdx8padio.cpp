@@ -46,6 +46,7 @@
 
 #define _DEADZONE_STICKS					0.2f
 #define _OO_ONE_MINUS_DEADZONE				( 1.0f / ( 1.0f - _DEADZONE_STICKS ) )
+#define _XINPUT_SNAPSHOT_STALE_MS			250
 
 
 typedef struct {
@@ -138,17 +139,62 @@ typedef DWORD (WINAPI *_PFN_XInputSetState)( DWORD dwUserIndex, const _XInputVib
 static HMODULE _hXInputModule;
 static _PFN_XInputGetState _pfnXInputGetState;
 static _PFN_XInputSetState _pfnXInputSetState;
-static BOOL _abXInputPrevConnected[ FPADIO_MAX_DEVICES ];
+static volatile BOOL _abXInputPrevConnected[ FPADIO_MAX_DEVICES ];
+
+// [R164-XINPUT-FREEZE] XInputGetState and XInputSetState used to run on the
+// sampling and game threads respectively. Wine's xinput1_3 holds a global
+// xinput_cs while making the underlying device call; a controller hotplug can
+// leave one call stuck there, and a concurrent call then waits on that lock
+// forever. Both calls now stay on the sampling thread and share this section,
+// and the game thread never blocks on either one.
+//
+// (The game thread still writes _afMotor*; fpadio_ApplyAllForcefeedbacks only
+// raises a flag and the sampler dispatches the rumble.)
+static CRITICAL_SECTION _oXInputCS;
+static BOOL _bXInputCSInitialized = FALSE;
+static WORD _awXInputLastLeft[ FPADIO_MAX_DEVICES ];
+static WORD _awXInputLastRight[ FPADIO_MAX_DEVICES ];
+static BOOL _abXInputVibrationSent[ FPADIO_MAX_DEVICES ];
+static volatile BOOL _bXInputForcefeedbackDirty = FALSE;
+
+// R165: XInput gets its own polling thread. Wine's xinput1_3 can stall inside
+// XInputGetState/XInputSetState during a controller swap, and there is no way
+// to cancel that call. Keeping it off both the game thread and the main
+// sampling thread means a bad controller can no longer stop keyboard,
+// DirectInput, rendering, or audio. The main sampler reads this snapshot and
+// ignores it once the heartbeat goes stale, so a stuck pad cannot leave the
+// player running in one direction either.
+static HANDLE _hXInputPollingThread = NULL;
+static HANDLE _hXInputStopEvent = NULL;
+static CRITICAL_SECTION _oXInputSnapshotCS;
+static BOOL _bXInputSnapshotCSInitialized = FALSE;
+static BOOL _bXInputPollingThreadStuck = FALSE;
+static FPadio_Sample_t _aoXInputSnapshot[ FPADIO_MAX_DEVICES ];
+static DWORD _adwXInputSnapshotTick[ FPADIO_MAX_DEVICES ];
+static BOOL _abXInputSnapshotValid[ FPADIO_MAX_DEVICES ];
+static BOOL _abXInputSnapshotStaleLogged[ FPADIO_MAX_DEVICES ];
+
+static void _XInputEnsureCS( void )
+{
+	if( !_bXInputCSInitialized )
+	{
+		InitializeCriticalSection( &_oXInputCS );
+		_bXInputCSInitialized = TRUE;
+	}
+}
 
 // Motor request per device: written by fpadio_SetForcefeedback_XB (called
-// from fforce_Work on the game thread), dispatched by
-// fpadio_ApplyAllForcefeedbacks once per frame (decision D6).
-static f32 _afMotorCoarse[ FPADIO_MAX_DEVICES ], _afMotorFine[ FPADIO_MAX_DEVICES ];
+// from fforce_Work on the game thread). fpadio_ApplyAllForcefeedbacks only
+// raises a dirty flag; the sampling thread does the XInput dispatch (decision
+// D6), so a stalled XInput call can never block the game thread.
+static volatile f32 _afMotorCoarse[ FPADIO_MAX_DEVICES ], _afMotorFine[ FPADIO_MAX_DEVICES ];
 
 static BOOL _XInputLoad( void )
 {
 	static const char *const _apszModules[] = { "xinput1_4.dll", "xinput9_1_0.dll", "xinput1_3.dll" };
 	u32 uIndex;
+
+	_XInputEnsureCS();
 
 	if( _pfnXInputGetState )
 	{
@@ -183,6 +229,15 @@ static BOOL _XInputLoad( void )
 
 static void _XInputUnload( void )
 {
+	if( _bXInputPollingThreadStuck )
+	{
+		// The thread is still inside the XInput DLL. Unloading the module or
+		// deleting the locks underneath it would crash on the next call. Leak
+		// them; the process is on its way out.
+		DEVPRINTF( "[ma] fpadio: XInput thread still stuck at shutdown; leaking it.\n" );
+		return;
+	}
+
 	if( _hXInputModule )
 	{
 		FreeLibrary( _hXInputModule );
@@ -190,6 +245,17 @@ static void _XInputUnload( void )
 	}
 	_pfnXInputGetState = NULL;
 	_pfnXInputSetState = NULL;
+
+	if( _bXInputCSInitialized )
+	{
+		DeleteCriticalSection( &_oXInputCS );
+		_bXInputCSInitialized = FALSE;
+	}
+	if( _bXInputSnapshotCSInitialized )
+	{
+		DeleteCriticalSection( &_oXInputSnapshotCS );
+		_bXInputSnapshotCSInitialized = FALSE;
+	}
 }
 
 static u32 _XInputConnectedCount( void )
@@ -213,6 +279,49 @@ static u32 _XInputConnectedCount( void )
 	return uCount;
 }
 
+// Startup probe with a timeout. A controller whose HID reports Wine cannot
+// parse can wedge the very first XInputGetState. The game must not hang during
+// install because of it: if the probe does not answer, fall back to
+// DirectInput/keyboard and never touch XInput again this session.
+static volatile LONG _nXInputProbeDone = 0;
+static u32 _uXInputProbeCount = 0;
+
+static DWORD WINAPI _XInputProbeThreadProc( LPVOID pParam )
+{
+	_uXInputProbeCount = _XInputConnectedCount();
+	InterlockedExchange( &_nXInputProbeDone, 1 );
+	return 0;
+}
+
+static u32 _XInputConnectedCountTimed( BOOL *pbStuck )
+{
+	HANDLE hThread;
+
+	*pbStuck = FALSE;
+	_nXInputProbeDone = 0;
+	_uXInputProbeCount = 0;
+
+	hThread = CreateThread( NULL, 0, _XInputProbeThreadProc, NULL, 0, NULL );
+	if( ! hThread )
+	{
+		DEVPRINTF( "[ma] fpadio: XInput probe CreateThread() failed.\n" );
+		*pbStuck = TRUE;
+		return 0;
+	}
+
+	if( WAIT_OBJECT_0 == WaitForSingleObject( hThread, 500 ) )
+	{
+		CloseHandle( hThread );
+		return _uXInputProbeCount;
+	}
+
+	// The probe thread is still inside XInput. Close our handle and leave it;
+	// it must not be freed or have its DLL unloaded underneath it.
+	CloseHandle( hThread );
+	*pbStuck = TRUE;
+	return 0;
+}
+
 // Double sample buffers.
 static FPadio_Sample_t **_papaoSamplesA;
 static FPadio_Sample_t **_papaoSamplesB;
@@ -228,6 +337,9 @@ static HANDLE _hPollingThread, _hPollingThreadMutex, _hSamplesAndDevicesMutex;
 static DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam );
 static BOOL CALLBACK _EnumDevicesCallback( LPCDIDEVICEINSTANCE pDevInst, LPVOID pParam );
 static BOOL CALLBACK _EnumAxesCallback( LPCDIDEVICEOBJECTINSTANCE pDevInst, LPVOID pParam );
+static BOOL _XInputThreadStart( void );
+static void _XInputThreadStop( void );
+static DWORD WINAPI _XInputPollingThreadProc( LPVOID pParam );
 
 
 static FINLINE void _RenormalizeStick( f32 &rfX, f32 &rfY ) {
@@ -500,7 +612,9 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 
 	fang_MemZero( paf, sizeof( poSample->afInputValues ) );
 
+	EnterCriticalSection( &_oXInputCS );
 	bConnected = _pfnXInputGetState && ( _XINPUT_OK == _pfnXInputGetState( uSlot, &oState ) );
+	LeaveCriticalSection( &_oXInputCS );
 
 	// Hotplug: log the edges only (phase-3 acceptance -- unplug/replug live).
 	if( bConnected != _abXInputPrevConnected[ uSlot ] )
@@ -614,7 +728,11 @@ static void _RegisterXInputDevices( void )
 		}
 
 		_abXInputPrevConnected[ uIndex ] = FALSE;
+		_abXInputVibrationSent[ uIndex ] = FALSE;
+		_awXInputLastLeft[ uIndex ]  = 0;
+		_awXInputLastRight[ uIndex ] = 0;
 	}
+	_bXInputForcefeedbackDirty = FALSE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -899,9 +1017,25 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 	// so kb+mouse is always a co-source of port 0 and never drives 1..3.
 	//
 	u32 uCount = 0;
-	BOOL bXInputMode = _XInputLoad() && ( _XInputConnectedCount() > 0 );
+	BOOL bXInputMode = FALSE;
+	BOOL bXInputProbeStuck = FALSE;
+	u32 uXInputCount = 0;
 
-	if( ! bXInputMode )
+	if( _XInputLoad() )
+	{
+		uXInputCount = _XInputConnectedCountTimed( &bXInputProbeStuck );
+		if( bXInputProbeStuck )
+		{
+			_bXInputPollingThreadStuck = TRUE; // skip XInputUnload later
+			DEVPRINTF( "[ma] fpadio: XInput probe stalled; XInput disabled for this session, using keyboard.\n" );
+		}
+		else
+		{
+			bXInputMode = ( uXInputCount > 0 );
+		}
+	}
+
+	if( ! bXInputMode && ! bXInputProbeStuck )
 	{
 		if( FAILED( _pDInput->EnumDevices( DI8DEVCLASS_GAMECTRL, _EnumDevicesCallback, &uCount, DIEDFL_ATTACHEDONLY ) ) )
 		{
@@ -921,7 +1055,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 			return FPADIO_ERROR;
 		}
 
-		bXInputMode = ( ( 0 == uCount ) && ( NULL != _pfnXInputGetState ) );
+		bXInputMode = ( ( 0 == uCount ) && ( NULL != _pfnXInputGetState ) && ! bXInputProbeStuck );
 	}
 
 	if( bXInputMode )
@@ -929,7 +1063,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 		//// XInput mode: four pad slots, keyboard merged into slot 0.
 		//
 		_RegisterXInputDevices();
-		DEVPRINTF( "[ma] fpadio: xinput mode, %u controller(s) attached at install; slot 0 also merges the keyboard.\n", _XInputConnectedCount() );
+		DEVPRINTF( "[ma] fpadio: xinput mode, %u controller(s) attached at install; slot 0 also merges the keyboard.\n", uXInputCount );
 	}
 	else if( ! uCount )
 	{
@@ -1134,6 +1268,14 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 	//
 	////
 
+	if( bXInputMode )
+	{
+		if( ! _XInputThreadStart() )
+		{
+			DEVPRINTF( "[ma] fpadio: XInput poll thread failed; keyboard/DirectInput only.\n" );
+		}
+	}
+
 	_bModuleInstalled = TRUE;
 
 	ResumeThread( _hPollingThread );
@@ -1160,6 +1302,8 @@ void fpadio_Uninstall( void )
 		GetExitCodeThread( _hPollingThread, &dwExitCode );
 
 	} while( STILL_ACTIVE == dwExitCode );
+
+	_XInputThreadStop();
 
 	for( u32 uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
 	{
@@ -1210,10 +1354,29 @@ void fpadio_ApplyAllForcefeedbacks( void )
 {
 	FASSERT_MSG( _bModuleInstalled, "[ FPADIO ] Error: System not installed !!!" );
 
-	if( ! _pfnXInputSetState )
+	// Do not call XInput here. This runs on the game thread; XInputGetState runs
+	// on the sampling thread, and Wine's xinput1_3 has a global xinput_cs that
+	// can stall during a controller swap. A stuck SetState on the game thread
+	// freezes the picture while the audio thread keeps looping. Hand the work
+	// to the sampling thread instead, where a stall only starves input/rumble
+	// and the game loop keeps running.
+	if( _pfnXInputSetState )
+	{
+		_bXInputForcefeedbackDirty = TRUE;
+	}
+
+} // fpadio_ApplyAllForcefeedbacks
+
+// Runs on the sampling thread only. Serialized with XInputGetState by
+// _oXInputCS, so the two XInput calls are never in flight at the same time.
+static void _XInputDispatchForcefeedbacks( void )
+{
+	if( ! _pfnXInputSetState || ! _bXInputCSInitialized )
 	{
 		return;
 	}
+
+	EnterCriticalSection( &_oXInputCS );
 
 	// Stop rumbling while the window is unfocused: XInput keeps running while
 	// the game sits in the background, and a buzzing pad in another app is a
@@ -1231,17 +1394,150 @@ void fpadio_ApplyAllForcefeedbacks( void )
 			continue;
 		}
 
+		// Only talk to slots the sampler last saw connected. A disconnected
+		// slot is a no-op anyway, and avoiding the call keeps Wine's device
+		// path quiet while a pad is being swapped.
+		if( ! _abXInputPrevConnected[ poDevice->uXInputSlot ] )
+		{
+			continue;
+		}
+
 		oVibration.wLeftMotorSpeed  = (WORD)( ( bFocus ? _afMotorCoarse[ uIndex ] : 0.0f ) * 65535.0f );
 		oVibration.wRightMotorSpeed = (WORD)( ( bFocus ? _afMotorFine[   uIndex ] : 0.0f ) * 65535.0f );
 
-		// Disconnected slots return _XINPUT_ERROR_DEVICE_NOT_CONNECTED -- a
-		// no-op, which also keeps kb-only players' pads silent.
-		_pfnXInputSetState( poDevice->uXInputSlot, &oVibration );
+		// Send only on a change. The old path called SetState for every pad
+		// every frame, including when the motors were already at zero.
+		if( _abXInputVibrationSent[ uIndex ] &&
+			( _awXInputLastLeft[ uIndex ]  == oVibration.wLeftMotorSpeed ) &&
+			( _awXInputLastRight[ uIndex ] == oVibration.wRightMotorSpeed ) )
+		{
+			continue;
+		}
+
+		if( _XINPUT_OK == _pfnXInputSetState( poDevice->uXInputSlot, &oVibration ) )
+		{
+			_awXInputLastLeft[ uIndex ]  = oVibration.wLeftMotorSpeed;
+			_awXInputLastRight[ uIndex ] = oVibration.wRightMotorSpeed;
+			_abXInputVibrationSent[ uIndex ] = TRUE;
+		}
+		else
+		{
+			// Let the next sample retry if the pad is mid-reconnect.
+			_abXInputVibrationSent[ uIndex ] = FALSE;
+		}
 	}
 
-} // fpadio_ApplyAllForcefeedbacks
+	LeaveCriticalSection( &_oXInputCS );
+
+} // _XInputDispatchForcefeedbacks
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+// XInput polling thread. It owns every XInput call. If Wine wedges one of
+// them, this thread stops but the rest of the process keeps running.
+static DWORD WINAPI _XInputPollingThreadProc( LPVOID pParam )
+{
+	u32 uIndex;
+	_Device_t *poDevice;
+	FPadio_Sample_t oSample;
+
+	for( ;; )
+	{
+		if( WAIT_OBJECT_0 == WaitForSingleObject( _hXInputStopEvent, _uMiliSecBetweenSamples ) )
+		{
+			break;
+		}
+
+		for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+		{
+			poDevice = &( _aoDevices[ uIndex ] );
+			if( ! ( poDevice->bAcquired && poDevice->bXInput ) )
+			{
+				continue;
+			}
+
+			_XInputSample( poDevice->uXInputSlot, &oSample );
+
+			EnterCriticalSection( &_oXInputSnapshotCS );
+			fang_MemCopy( &_aoXInputSnapshot[ uIndex ], &oSample, sizeof( oSample ) );
+			_adwXInputSnapshotTick[ uIndex ] = GetTickCount();
+			_abXInputSnapshotValid[ uIndex ] = oSample.bValid;
+			LeaveCriticalSection( &_oXInputSnapshotCS );
+		}
+
+		if( _bXInputForcefeedbackDirty )
+		{
+			_bXInputForcefeedbackDirty = FALSE;
+			_XInputDispatchForcefeedbacks();
+		}
+	}
+
+	return 0;
+}
+
+static BOOL _XInputThreadStart( void )
+{
+	if( _hXInputPollingThread )
+	{
+		return TRUE;
+	}
+
+	if( ! _bXInputSnapshotCSInitialized )
+	{
+		InitializeCriticalSection( &_oXInputSnapshotCS );
+		_bXInputSnapshotCSInitialized = TRUE;
+	}
+
+	fang_MemZero( _aoXInputSnapshot, sizeof( _aoXInputSnapshot ) );
+	fang_MemZero( _adwXInputSnapshotTick, sizeof( _adwXInputSnapshotTick ) );
+	fang_MemZero( _abXInputSnapshotValid, sizeof( _abXInputSnapshotValid ) );
+	fang_MemZero( _abXInputSnapshotStaleLogged, sizeof( _abXInputSnapshotStaleLogged ) );
+	_bXInputPollingThreadStuck = FALSE;
+
+	_hXInputStopEvent = CreateEvent( NULL, TRUE, FALSE, NULL );
+	if( ! _hXInputStopEvent )
+	{
+		DEVPRINTF( "[ma] fpadio: CreateEvent() for XInput poll thread failed.\n" );
+		return FALSE;
+	}
+
+	_hXInputPollingThread = CreateThread( NULL, 0, _XInputPollingThreadProc, NULL, CREATE_SUSPENDED, NULL );
+	if( ! _hXInputPollingThread )
+	{
+		DEVPRINTF( "[ma] fpadio: CreateThread() for XInput poll failed.\n" );
+		CloseHandle( _hXInputStopEvent );
+		_hXInputStopEvent = NULL;
+		return FALSE;
+	}
+
+	ResumeThread( _hXInputPollingThread );
+	return TRUE;
+}
+
+static void _XInputThreadStop( void )
+{
+	if( ! _hXInputPollingThread )
+	{
+		return;
+	}
+
+	SetEvent( _hXInputStopEvent );
+
+	// Do not wait forever on a Wine XInput stall. If it does not come back, the
+	// module and locks stay loaded for the remaining process lifetime.
+	if( WAIT_OBJECT_0 == WaitForSingleObject( _hXInputPollingThread, 1000 ) )
+	{
+		CloseHandle( _hXInputPollingThread );
+		_hXInputPollingThread = NULL;
+		CloseHandle( _hXInputStopEvent );
+		_hXInputStopEvent = NULL;
+	}
+	else
+	{
+		_bXInputPollingThreadStuck = TRUE;
+		DEVPRINTF( "[ma] fpadio: XInput poll thread did not exit; leaving it.\n" );
+	}
+}
 
 void fpadio_GetSamples( u32 *puValidSamples, FPadio_Sample_t ***ppapaoSamples )
 {
@@ -1298,6 +1594,9 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 	f32 *pafInputValues, fX, fY;
 
 	do {
+		// XInput runs on its own thread (see _XInputPollingThreadProc). This
+		// loop only reads its snapshot, so a Wine XInput stall cannot stop
+		// keyboard, DirectInput, rendering, or audio.
 		WaitForSingleObject( _hSamplesAndDevicesMutex, INFINITE );
 
 		for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex ) {
@@ -1305,10 +1604,40 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 			poTempDevice = &( _aoDevices[ uIndex ] );
 			
 			if( poTempDevice->bAcquired ) {
-				//// XInput controller (phase 3): poll the pad, then -- slot 0
-				//// only -- merge the keyboard synth over it (decision D5).
+				//// XInput controller (phase 3): read the latest snapshot
+				//// from the dedicated XInput thread. If the snapshot has
+				//// gone stale (the XInput call is wedged), use a zeroed
+				//// pad and still merge the keyboard -- so slot 0 stays
+				//// playable and a stuck stick cannot keep the player
+				//// running forward. Slot 0 only merges the synth (D5).
 				if( poTempDevice->bXInput ) {
-					_XInputSample( poTempDevice->uXInputSlot, poTempSample );
+					DWORD dwAge;
+					BOOL bFresh = FALSE;
+
+					fang_MemZero( poTempSample, sizeof( *poTempSample ) );
+
+					EnterCriticalSection( &_oXInputSnapshotCS );
+					dwAge = GetTickCount() - _adwXInputSnapshotTick[ uIndex ];
+					if( _abXInputSnapshotValid[ uIndex ] &&
+						( dwAge <= _XINPUT_SNAPSHOT_STALE_MS ) ) {
+						fang_MemCopy( poTempSample, &_aoXInputSnapshot[ uIndex ], sizeof( *poTempSample ) );
+						bFresh = TRUE;
+					}
+					LeaveCriticalSection( &_oXInputSnapshotCS );
+
+					if( bFresh ) {
+						if( _abXInputSnapshotStaleLogged[ uIndex ] ) {
+							DEVPRINTF( "[ma] fpadio: xinput slot %u recovered.\n", poTempDevice->uXInputSlot );
+							_abXInputSnapshotStaleLogged[ uIndex ] = FALSE;
+						}
+					}
+					else if( _abXInputPrevConnected[ poTempDevice->uXInputSlot ] &&
+							 ! _abXInputSnapshotStaleLogged[ uIndex ] ) {
+						DEVPRINTF( "[ma] fpadio: xinput slot %u snapshot stale; using keyboard/DirectInput fallback.\n",
+								   poTempDevice->uXInputSlot );
+						_abXInputSnapshotStaleLogged[ uIndex ] = TRUE;
+					}
+
 					if( poTempDevice->bSynthMerged ) {
 						_MergeKeyboardInto( poTempSample, &oTempSynth );
 					}
