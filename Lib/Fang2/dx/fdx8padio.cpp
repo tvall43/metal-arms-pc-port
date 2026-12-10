@@ -48,6 +48,23 @@
 #define _OO_ONE_MINUS_DEADZONE				( 1.0f / ( 1.0f - _DEADZONE_STICKS ) )
 #define _XINPUT_SNAPSHOT_STALE_MS			250
 
+// Retail XInput stick processing (XBE fxbpadio.cpp / FUN_002be290). The
+// console did NOT use the PC DirectInput 0.2 deadzone for Xbox pads: the
+// left stick starts at 0.45 and calibrates to 0.38, while the right stick
+// starts at 12000/32767 (~0.366) and calibrates to 9000/32767 (~0.275).
+// Using 0.2 for both sticks made mid-range movement and vertical aim feel
+// sluggish and different from retail.
+#define _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED				( 0.45f )
+#define _XINPUT_DEADZONE_STICK_LEFT_CALIBRATED					( 0.38f )
+#define _XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD		( 0.70f )
+
+#define _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED				( 12000.0f * ( 1.0f / 32767.0f ) )
+#define _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED					( 9000.0f  * ( 1.0f / 32767.0f ) )
+#define _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD		( 0.70f )
+
+#define _XINPUT_SCALE_STICK_SQUARE_X							( 0.85f )
+#define _XINPUT_SCALE_STICK_SQUARE_Y							( 1.30f )
+
 
 typedef struct {
 	BOOL bEnumerated, bAcquired;
@@ -155,7 +172,40 @@ static BOOL _bXInputCSInitialized = FALSE;
 static WORD _awXInputLastLeft[ FPADIO_MAX_DEVICES ];
 static WORD _awXInputLastRight[ FPADIO_MAX_DEVICES ];
 static BOOL _abXInputVibrationSent[ FPADIO_MAX_DEVICES ];
+static BOOL _abXInputRumbleLogged[ FPADIO_MAX_DEVICES ];
 static volatile BOOL _bXInputForcefeedbackDirty = FALSE;
+
+// Retail XInput stick calibration state, one per slot. The console tracks
+// whether each stick has been pushed past 0.7 in all four directions, then
+// narrows the deadzone once the stick is centred again.
+typedef enum {
+	_XINPUT_CALIBRATION_AXIS_LEFT_X_POS = 0,
+	_XINPUT_CALIBRATION_AXIS_LEFT_X_NEG,
+	_XINPUT_CALIBRATION_AXIS_LEFT_Y_POS,
+	_XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG,
+	_XINPUT_CALIBRATION_AXIS_RIGHT_X_POS,
+	_XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG,
+	_XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS,
+	_XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG,
+
+	_XINPUT_CALIBRATION_AXIS_COUNT
+} _XInputCalibrationAxis_e;
+
+typedef enum {
+	_XINPUT_CALIBRATION_STATE_CALIBRATED					= 0x00000000,
+	_XINPUT_CALIBRATION_STATE_LEFT_CALIBRATED				= 0x00000001,
+	_XINPUT_CALIBRATION_STATE_LEFT_MOVED_PASS_THRESHOLD	= 0x00000010,
+	_XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED			= 0x00000100,
+	_XINPUT_CALIBRATION_STATE_RIGHT_CALIBRATED				= 0x00010000,
+	_XINPUT_CALIBRATION_STATE_RIGHT_MOVED_PASS_THRESHOLD	= 0x00100000,
+	_XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED			= 0x01000000
+} _XInputCalibrationState_e;
+
+static f32 _afXInputDeadzoneLeft[ FPADIO_MAX_DEVICES ];
+static f32 _afXInputDeadzoneRight[ FPADIO_MAX_DEVICES ];
+static u32 _auXInputCalibrationState[ FPADIO_MAX_DEVICES ];
+static BOOL _aabXInputMovedPassedThreshold[ FPADIO_MAX_DEVICES ][ _XINPUT_CALIBRATION_AXIS_COUNT ];
+static BOOL _abXInputFirstConnectionSeen[ FPADIO_MAX_DEVICES ];
 
 // R165: XInput gets its own polling thread. Wine's xinput1_3 can stall inside
 // XInputGetState/XInputSetState during a controller swap, and there is no way
@@ -379,6 +429,87 @@ static FINLINE void _ApplyDeadzone( f32 &rfValue ) {
 	}
 }
 
+// Retail Xbox left-stick path: subtract the deadzone, then scale by 1/deadzone
+// (not 1/(1-deadzone)). This is what makes a 0.38 console deadzone feel
+// responsive instead of linear-and-slow.
+static FINLINE void _ApplyDeadzoneXB( f32 &rfValue, f32 fPosDZ ) {
+	if( rfValue < -fPosDZ ) {
+		rfValue += fPosDZ;
+	} else if( rfValue > fPosDZ ) {
+		rfValue -= fPosDZ;
+	} else {
+		rfValue = 0.0f;
+	}
+}
+
+static FINLINE void _RenormalizeStickXB( f32 &rfX, f32 &rfY, f32 fPosDz ) {
+	f32 fMag2, fAngle, fMultipler, fSin, fCos;
+
+	fMag2 = ( rfX * rfX ) + ( rfY * rfY );
+	if( fMag2 > 0.0f ) {
+		fAngle = fmath_Atan( rfY, rfX );
+
+		fmath_SinCos( fAngle, &fSin, &fCos );
+		fMultipler = fmath_Inv( FMATH_MAX( FMATH_FABS( fSin ), FMATH_FABS( fCos ) ) );
+		fMultipler *= fmath_Inv( fPosDz );
+
+		rfX *= fMultipler;
+		rfY *= fMultipler;
+
+		fMag2 = ( rfX * rfX ) + ( rfY * rfY );
+		if( fMag2 > 1.0f ) {
+			fMultipler = fmath_InvSqrt( fMag2 );
+			rfX *= fMultipler;
+			rfY *= fMultipler;
+		}
+	}
+}
+
+// Retail Xbox right-stick path. The right stick uses a linear scaled deadzone
+// plus a square response with a faster vertical axis (y * 1.3).
+static FINLINE void _ApplyDeadzoneScaledXB( f32 &rfValue, f32 fPosDZ ) {
+	if( rfValue < -fPosDZ ) {
+		rfValue = ( -1.0f * ( rfValue + fPosDZ ) ) * fmath_Inv( -1.0f + fPosDZ );
+	} else if( rfValue > fPosDZ ) {
+		rfValue = ( ( rfValue - fPosDZ ) ) * fmath_Inv( 1.0f - fPosDZ );
+	} else {
+		rfValue = 0.0f;
+	}
+}
+
+static FINLINE void _RenormalizeStickSquareXB( f32 &rfX, f32 &rfY ) {
+	f32 fMag2, fAngle, fMultipler, fSin, fCos;
+
+	fMag2 = ( rfX * rfX ) + ( rfY * rfY );
+	if( fMag2 > 0.0f ) {
+		fAngle = fmath_Atan( FMATH_FABS( rfY ), FMATH_FABS( rfX ) );
+
+		fmath_SinCos( fAngle, &fSin, &fCos );
+		fMultipler = fmath_Inv( FMATH_MAX( FMATH_FABS( fSin ), FMATH_FABS( fCos ) ) );
+
+		rfX *= fMultipler;
+		rfY *= fMultipler;
+
+		fMag2 = ( rfX * rfX ) + ( rfY * rfY );
+		if( fMag2 > 1.0f ) {
+			fMultipler = fmath_InvSqrt( fMag2 );
+			rfX *= fMultipler;
+			rfY *= fMultipler;
+		}
+
+		rfX = rfX * fmath_InvSqrt( 1.0f - ( _XINPUT_SCALE_STICK_SQUARE_X * FMATH_SQUARE( rfY ) ) );
+		rfY = rfY * _XINPUT_SCALE_STICK_SQUARE_Y;
+
+		if( FMATH_FABS( rfX ) >= 0.9f ) {
+			rfX = FMATH_FSIGN( rfX );
+		}
+
+		if( FMATH_FABS( rfY ) >= 0.9f ) {
+			rfY = FMATH_FSIGN( rfY );
+		}
+	}
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 //// Synthetic keyboard device.
@@ -594,6 +725,131 @@ static void _MergeKeyboardInto( FPadio_Sample_t *poPad, FPadio_Sample_t *poScrat
 	poPad->bValid = poPad->bValid || poScratch->bValid;
 }
 
+// Retail XInput stick calibration. Once a stick has been pushed past 0.7 in all
+// four directions and returns near centre, the console narrows its deadzone:
+// left 0.45 -> 0.38, right 12000/32767 -> 9000/32767.
+static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
+{
+	u32 uPreviousState = _auXInputCalibrationState[ uSlot ];
+	u32 uState = uPreviousState;
+
+	if( ! uState )
+	{
+		return;
+	}
+
+	//// Left stick.
+	//
+	if( _XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED & uState )
+	{
+		f32 fLeftX = paf[ FPADIO_INPUT_STICK_LEFT_X - 1 ];
+		f32 fLeftY = paf[ FPADIO_INPUT_STICK_LEFT_Y - 1 ];
+
+		if( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD ) > fLeftX )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_NEG ] = TRUE;
+		}
+		if( _XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD < fLeftX )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_POS ] = TRUE;
+		}
+		if( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD ) > fLeftY )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG ] = TRUE;
+		}
+		if( _XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD < fLeftY )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_POS ] = TRUE;
+		}
+
+		if( _aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_POS ] &&
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_NEG ] &&
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_POS ] &&
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG ] )
+		{
+			uState &= ( ~_XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED );
+			uState |= _XINPUT_CALIBRATION_STATE_LEFT_MOVED_PASS_THRESHOLD;
+		}
+	}
+	else if( _XINPUT_CALIBRATION_STATE_LEFT_MOVED_PASS_THRESHOLD & uState )
+	{
+		f32 fLeftX = paf[ FPADIO_INPUT_STICK_LEFT_X - 1 ];
+		f32 fLeftY = paf[ FPADIO_INPUT_STICK_LEFT_Y - 1 ];
+
+		if( ( ( +_XINPUT_DEADZONE_STICK_LEFT_CALIBRATED ) > fLeftX ) &&
+			( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATED ) < fLeftX ) &&
+			( ( +_XINPUT_DEADZONE_STICK_LEFT_CALIBRATED ) > fLeftY ) &&
+			( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATED ) < fLeftY ) )
+		{
+			_afXInputDeadzoneLeft[ uSlot ] = _XINPUT_DEADZONE_STICK_LEFT_CALIBRATED;
+			uState &= ( ~_XINPUT_CALIBRATION_STATE_LEFT_MOVED_PASS_THRESHOLD );
+			uState |= _XINPUT_CALIBRATION_STATE_LEFT_CALIBRATED;
+		}
+	}
+
+	//// Right stick.
+	//
+	if( _XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED & uState )
+	{
+		f32 fRightX = paf[ FPADIO_INPUT_STICK_RIGHT_X - 1 ];
+		f32 fRightY = paf[ FPADIO_INPUT_STICK_RIGHT_Y - 1 ];
+
+		if( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD ) > fRightX )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG ] = TRUE;
+		}
+		if( _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD < fRightX )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_POS ] = TRUE;
+		}
+		if( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD ) > fRightY )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG ] = TRUE;
+		}
+		if( _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD < fRightY )
+		{
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS ] = TRUE;
+		}
+
+		if( _aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_POS ] &&
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG ] &&
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS ] &&
+			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG ] )
+		{
+			uState &= ( ~_XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED );
+			uState |= _XINPUT_CALIBRATION_STATE_RIGHT_MOVED_PASS_THRESHOLD;
+		}
+	}
+	else if( _XINPUT_CALIBRATION_STATE_RIGHT_MOVED_PASS_THRESHOLD & uState )
+	{
+		f32 fRightX = paf[ FPADIO_INPUT_STICK_RIGHT_X - 1 ];
+		f32 fRightY = paf[ FPADIO_INPUT_STICK_RIGHT_Y - 1 ];
+
+		if( ( ( +_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED ) > fRightX ) &&
+			( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED ) < fRightX ) &&
+			( ( +_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED ) > fRightY ) &&
+			( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED ) < fRightY ) )
+		{
+			_afXInputDeadzoneRight[ uSlot ] = _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED;
+			uState &= ( ~_XINPUT_CALIBRATION_STATE_RIGHT_MOVED_PASS_THRESHOLD );
+			uState |= _XINPUT_CALIBRATION_STATE_RIGHT_CALIBRATED;
+		}
+	}
+
+	if( ( _XINPUT_CALIBRATION_STATE_LEFT_CALIBRATED | _XINPUT_CALIBRATION_STATE_RIGHT_CALIBRATED ) == uState )
+	{
+		uState = _XINPUT_CALIBRATION_STATE_CALIBRATED;
+	}
+
+	_auXInputCalibrationState[ uSlot ] = uState;
+
+	if( uPreviousState && ! uState )
+	{
+		DEVPRINTF( "[ma] fpadio: xinput slot %u sticks calibrated (L dz=%.3f, R dz=%.3f).\n",
+			uSlot, _afXInputDeadzoneLeft[ uSlot ], _afXInputDeadzoneRight[ uSlot ] );
+	}
+}
+
 // Phase 3 -- translate one XInput controller into an fpadio sample. Sign and
 // mapping conventions match the keyboard synth exactly: stick up = +Y, right
 // = +X, d-pad likewise, A/B/X/Y -> CROSS_BOTTOM/RIGHT/LEFT/TOP, bumpers ->
@@ -617,10 +873,27 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 	LeaveCriticalSection( &_oXInputCS );
 
 	// Hotplug: log the edges only (phase-3 acceptance -- unplug/replug live).
+	// Retail _fpadio_UpdateDevices resets a newly inserted pad to the wide
+	// initial deadzones but marks it already calibrated (the #else branch in
+	// fxbpadio.cpp), so a hotplugged pad does not re-run the four-direction
+	// calibration sequence. Mirror that here; the first connection after
+	// install is the install-time pad and keeps the retail install state.
 	if( bConnected != _abXInputPrevConnected[ uSlot ] )
 	{
 		_abXInputPrevConnected[ uSlot ] = bConnected;
 		DEVPRINTF( "[ma] fpadio: xinput slot %u %s.\n", uSlot, bConnected ? "connected" : "disconnected" );
+
+		if( bConnected && _abXInputFirstConnectionSeen[ uSlot ] )
+		{
+			_afXInputDeadzoneLeft[ uSlot ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
+			_afXInputDeadzoneRight[ uSlot ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
+			_auXInputCalibrationState[ uSlot ] = _XINPUT_CALIBRATION_STATE_CALIBRATED;
+			fang_MemZero( _aabXInputMovedPassedThreshold[ uSlot ], sizeof( _aabXInputMovedPassedThreshold[ uSlot ] ) );
+		}
+		else if( bConnected )
+		{
+			_abXInputFirstConnectionSeen[ uSlot ] = TRUE;
+		}
 	}
 
 	if( !bConnected )
@@ -638,26 +911,27 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 
 	poPad = &( oState.Gamepad );
 
-	//// Left stick -- deadzone + renormalize exactly like the DirectInput path
-	//// so pads feel identical whichever way they are read. XInput already
-	//// reports up as +Y, which is the game's convention (W and I both read
-	//// +1 in the synth), so there is no Y negation here.
+	//// Left stick -- retail Xbox processing (XBE FUN_002be290): subtract the
+	//// per-pad deadzone, then scale by 1/deadzone. XInput already reports up
+	//// as +Y, which is the game's convention (W and I both read +1 in the
+	//// synth), so there is no Y negation here.
 	//
 	fX = (f32)poPad->sThumbLX * ( 1.0f / 32767.0f );
 	fY = (f32)poPad->sThumbLY * ( 1.0f / 32767.0f );
-	_ApplyDeadzone( fX );
-	_ApplyDeadzone( fY );
-	_RenormalizeStick( fX, fY );
+	_ApplyDeadzoneXB( fX, _afXInputDeadzoneLeft[ uSlot ] );
+	_ApplyDeadzoneXB( fY, _afXInputDeadzoneLeft[ uSlot ] );
+	_RenormalizeStickXB( fX, fY, _afXInputDeadzoneLeft[ uSlot ] );
 	paf[ FPADIO_INPUT_STICK_LEFT_X - 1 ] = fX;
 	paf[ FPADIO_INPUT_STICK_LEFT_Y - 1 ] = fY;
 
-	//// Right stick.
+	//// Right stick -- retail Xbox processing: linear scaled deadzone plus the
+	//// square response with the faster vertical axis.
 	//
 	fX = (f32)poPad->sThumbRX * ( 1.0f / 32767.0f );
 	fY = (f32)poPad->sThumbRY * ( 1.0f / 32767.0f );
-	_ApplyDeadzone( fX );
-	_ApplyDeadzone( fY );
-	_RenormalizeStick( fX, fY );
+	_ApplyDeadzoneScaledXB( fX, _afXInputDeadzoneRight[ uSlot ] );
+	_ApplyDeadzoneScaledXB( fY, _afXInputDeadzoneRight[ uSlot ] );
+	_RenormalizeStickSquareXB( fX, fY );
 	paf[ FPADIO_INPUT_STICK_RIGHT_X - 1 ] = fX;
 	paf[ FPADIO_INPUT_STICK_RIGHT_Y - 1 ] = fY;
 
@@ -691,6 +965,8 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 	paf[ FPADIO_INPUT_XB_ABUTTON_BLACK      - 1 ] = ( poPad->wButtons & _XINPUT_GAMEPAD_RIGHT_SHOULDER ) ? 1.0f : 0.0f;
 	paf[ FPADIO_INPUT_XB_DBUTTON_STICK_LEFT - 1 ] = ( poPad->wButtons & _XINPUT_GAMEPAD_LEFT_THUMB     ) ? 1.0f : 0.0f;
 	paf[ FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT- 1 ] = ( poPad->wButtons & _XINPUT_GAMEPAD_RIGHT_THUMB    ) ? 1.0f : 0.0f;
+
+	_XInputCalibrateSticks( uSlot, paf );
 }
 
 // Phase 3 -- fill all four fpadio slots with XInput devices. Every slot is
@@ -729,8 +1005,16 @@ static void _RegisterXInputDevices( void )
 
 		_abXInputPrevConnected[ uIndex ] = FALSE;
 		_abXInputVibrationSent[ uIndex ] = FALSE;
+		_abXInputRumbleLogged[ uIndex ] = FALSE;
 		_awXInputLastLeft[ uIndex ]  = 0;
 		_awXInputLastRight[ uIndex ] = 0;
+
+		_afXInputDeadzoneLeft[ uIndex ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
+		_afXInputDeadzoneRight[ uIndex ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
+		_auXInputCalibrationState[ uIndex ] =
+			( _XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED | _XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED );
+		_abXInputFirstConnectionSeen[ uIndex ] = FALSE;
+		fang_MemZero( _aabXInputMovedPassedThreshold[ uIndex ], sizeof( _aabXInputMovedPassedThreshold[ uIndex ] ) );
 	}
 	_bXInputForcefeedbackDirty = FALSE;
 }
@@ -1419,6 +1703,18 @@ static void _XInputDispatchForcefeedbacks( void )
 			_awXInputLastLeft[ uIndex ]  = oVibration.wLeftMotorSpeed;
 			_awXInputLastRight[ uIndex ] = oVibration.wRightMotorSpeed;
 			_abXInputVibrationSent[ uIndex ] = TRUE;
+
+			// One-shot diagnostic: proves the rumble path reached XInput. If
+			// this line is absent in a -dev log while the pad stays silent,
+			// check the profile's Vibration option first (old stub-era saves
+			// can hold 0).
+			if( ( oVibration.wLeftMotorSpeed || oVibration.wRightMotorSpeed ) &&
+				! _abXInputRumbleLogged[ uIndex ] )
+			{
+				DEVPRINTF( "[ma] fpadio: xinput slot %u rumble dispatched (L=%u R=%u).\n",
+					poDevice->uXInputSlot, oVibration.wLeftMotorSpeed, oVibration.wRightMotorSpeed );
+				_abXInputRumbleLogged[ uIndex ] = TRUE;
+			}
 		}
 		else
 		{
