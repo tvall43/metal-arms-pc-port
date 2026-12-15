@@ -36,6 +36,7 @@
 #include "ffile.h"
 
 #include <windows.h>
+#include <mmsystem.h>	// timeBeginPeriod/timeEndPeriod
 #include <tlhelp32.h>
 #include <commdlg.h>
 #include <shlobj.h>
@@ -1257,8 +1258,38 @@ static void _GameloopMinimizeFunction( void )
 	// Retail passed NULL here; nothing to do.
 }
 
+// R165: native Windows rounds WaitForSingleObject/Sleep waits to the system
+// timer tick (historically ~15.6ms) unless the process raises the resolution.
+// The input sampler asks for 4ms so it can poll pads at 250Hz; without this
+// guard it can silently run at ~64Hz, which is a plausible contributor to the
+// persistent "controller feels slow/dropped" reports. Retail Xbox did not use
+// a Windows timer wait.
+class _WinTimerResolutionGuard {
+public:
+	_WinTimerResolutionGuard()
+		: m_bRaised( FALSE )
+	{
+		MMRESULT nResult = timeBeginPeriod( 1 );
+		m_bRaised = ( TIMERR_NOERROR == nResult );
+		_Trace( "[ma] timer res   : %s (timeBeginPeriod(1)=%u)\n",
+				m_bRaised ? "1ms requested" : "not raised", (u32)nResult );
+	}
+
+	~_WinTimerResolutionGuard()
+	{
+		if( m_bRaised )
+		{
+			timeEndPeriod( 1 );
+		}
+	}
+
+private:
+	BOOL m_bRaised;
+};
+
 static BOOL _RunGame( void )
 {
+	_WinTimerResolutionGuard oTimerResolutionGuard;
 	{
 		// Derive the game root (directory of the master file, trailing slash)
 		// for loose assets that sit beside the .mst on disc - notably the

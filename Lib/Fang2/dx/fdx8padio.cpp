@@ -2113,7 +2113,34 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 
 		ReleaseMutex( _hSamplesAndDevicesMutex );
 
-	} while( WAIT_TIMEOUT == WaitForSingleObject( _hPollingThreadMutex, _uMiliSecBetweenSamples ) );
+		// One-shot evidence for the R165 timer-resolution fix. Without
+		// timeBeginPeriod(1) this wait is commonly rounded to ~15.6ms; with it
+		// the intended 4ms interval should appear.
+		{
+			static BOOL bLoggedSampleInterval = FALSE;
+			LARGE_INTEGER nBefore, nAfter, nFreq;
+
+			QueryPerformanceCounter( &nBefore );
+			DWORD dwWait = WaitForSingleObject( _hPollingThreadMutex, _uMiliSecBetweenSamples );
+			QueryPerformanceCounter( &nAfter );
+
+			if( ! bLoggedSampleInterval ) {
+				QueryPerformanceFrequency( &nFreq );
+				if( nFreq.QuadPart > 0 ) {
+					const f32 fElapsedMS =
+						( (f32)( nAfter.QuadPart - nBefore.QuadPart ) * 1000.0f ) /
+						(f32)nFreq.QuadPart;
+					DEVPRINTF( "[ma] fpadio: first sample interval %.2fms (requested %ums).\n",
+							   fElapsedMS, _uMiliSecBetweenSamples );
+				}
+				bLoggedSampleInterval = TRUE;
+			}
+
+			if( WAIT_TIMEOUT != dwWait ) {
+				break;
+			}
+		}
+	} while( TRUE );
 
 	return 0; // no error.
 
