@@ -234,6 +234,10 @@ typedef struct {
 
 } GameSave_ProfileData_t;
 
+// gamesave.cpp rejects a profile whose header nProfileBytes is not the size of this struct. The struct is
+// 26724 bytes in the 32-bit build, so the 64-bit build must keep that size to read the same saves.
+static_assert( sizeof( GameSave_ProfileData_t ) == 26724, "GameSave_ProfileData_t must keep the size of the 32-bit build" );
+
 enum {
 	GAMESAVE_SAVE_INFO_FLAGS_NEEDS_SAVING	= 0x00000001,
 	GAMESAVE_SAVE_INFO_FLAGS_CREATE_NEW		= 0x00000002,

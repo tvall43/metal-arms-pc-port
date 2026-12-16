@@ -148,6 +148,7 @@ BOOL CFScriptSystem::ModuleStartup()
 void CFScriptSystem::ModuleShutdown()
 {
 	FASSERT(!m_bLevelInitted);
+	DEVPRINTF("CFScriptSystem::ModuleShutdown : script module shut down.\n");
 	m_bIsInitialized = FALSE;
 
 	m_pEventTable = NULL;
@@ -507,7 +508,7 @@ BOOL CFScriptSystem::Work()
 			/////////////////////////////////////////////////////////////
 			// Execute the OnEvent function.
 			m_pCurScriptInst = &(m_paScriptInstList[uCurScriptInstIdx]);
-			uEventsOfInterest = m_pCurScriptInst->m_uEventFlags & (1 << uCurEvent);
+			uEventsOfInterest = m_pCurScriptInst->m_uEventFlags & fevent_GetFlag((s32)uCurEvent);
 			if(uEventsOfInterest != 0)
 			{
 				if(!m_pCurScriptInst->OnEvent(uCurEvent, pCurEvent->m_uData1, pCurEvent->m_uData2, pCurEvent->m_uData3))
@@ -522,7 +523,7 @@ BOOL CFScriptSystem::Work()
 		for(uCurListenerIdx = 0; uCurListenerIdx < m_uNumEventListeners; ++uCurListenerIdx)
 		{
 			pCurListener = &(m_paEventListenerList[uCurListenerIdx]);
-			uEventsOfInterest = pCurListener->m_uEventFlags & (1 << uCurEvent);
+			uEventsOfInterest = pCurListener->m_uEventFlags & fevent_GetFlag((s32)uCurEvent);
 			if(uEventsOfInterest != 0)
 			{
 				if(!pCurListener->OnEvent(uCurEvent, pCurEvent->m_uData1, pCurEvent->m_uData2, pCurEvent->m_uData3))
@@ -594,8 +595,17 @@ void CFScriptSystem::TriggerEvent(s32 nWhichEvent, u32 uEventData1, u32 uEventDa
 	}
 
 	/////////////////////////////////////////////////////////////
-	// Check to see if we have enough room to record the event.
-	if((m_pLastData - m_pNextEvent) < sizeof(CEventInst))
+	// Check to see if we have enough room to record the event. The difference
+	// is signed in the original code, but against an unsigned sizeof it would
+	// wrap, so the check is written out to see the broken state it guards.
+	// (Ported from the fork's cd38e58 work; the log names the culprit.)
+	if( m_pMemBlock == NULL || m_pNextEvent == NULL || m_pLastData == NULL )
+	{
+		DEVPRINTF("CFScriptSystem::TriggerEvent : event %d with a null queue (block %p next %p last %p).\n",
+			nWhichEvent, (void *)m_pMemBlock, (void *)m_pNextEvent, (void *)m_pLastData);
+		return;
+	}
+	if((m_pLastData - m_pNextEvent) < (ptrdiff_t)sizeof(CEventInst))
 	{
 		DEVPRINTF("CFScriptSystem::TriggerEvent : Memory block size of %d has been exhausted.  Cannot record event %d.\n", _uMemBlockSize, nWhichEvent);
 		return;
@@ -734,7 +744,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_Trigger(AMX *pAMX, cell *aParams)
 
 cell CFScriptSystem::event_SetNotify(AMX *pAMX, cell *aParams)
 {
-	m_pCurScriptInst->m_uEventFlags |= (1 << aParams[1]);
+	m_pCurScriptInst->m_uEventFlags |= fevent_GetFlag((s32)aParams[1]);
 	return(0);
 }
 
@@ -742,7 +752,7 @@ cell CFScriptSystem::event_SetNotify(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL CFScriptSystem::event_StopNotify(AMX *pAMX, cell *aParams)
 {
-	m_pCurScriptInst->m_uEventFlags &= ~(1 << aParams[1]);
+	m_pCurScriptInst->m_uEventFlags &= ~fevent_GetFlag((s32)aParams[1]);
 	return(0);
 }
 

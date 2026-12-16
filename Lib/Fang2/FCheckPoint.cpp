@@ -229,6 +229,14 @@ BOOL CFCheckPoint::DoneSaving( void )
 	}
 
 	DEVPRINTF( "Checkpoint save used %d bytes.\n", pPoint->m_nStreamOffset );
+
+	// tools/macos_drive.py (level) reads this line and checks that the stream keeps a quarter of room.
+	static u32 _nLargestSave = 0;
+	if( (u32)pPoint->m_nStreamOffset > _nLargestSave )
+	{
+		_nLargestSave = (u32)pPoint->m_nStreamOffset;
+		DEVPRINTF( "[ma] checkpoint: the largest save so far used %u of %u bytes\n", _nLargestSave, (u32)pPoint->m_nStreamSize );
+	}
 	return TRUE;
 }
 

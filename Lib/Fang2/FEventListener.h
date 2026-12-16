@@ -25,6 +25,13 @@
 
 typedef void EventListenerCallback_t(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
 
+// The bit of one event in the u64 event flags. The event table holds up to 64 names (LoadEventNamesFromFile in
+// FScriptSystem.cpp), and C++ leaves an int shift of 31 or more undefined. An unknown event (-1) gives no bit.
+FINLINE u64 fevent_GetFlag(s32 nWhichEvent)
+{
+	return (nWhichEvent >= 0 && nWhichEvent < 64) ? ((u64)1 << nWhichEvent) : 0;
+}
+
 FCLASS_ALIGN_PREFIX class CFEventListener
 {
 public:
@@ -50,12 +57,12 @@ public:
 
 	void FINLINE SetNotify(s32 nWhichEvent)
 	{
-		m_uEventFlags |= (1 << nWhichEvent);
+		m_uEventFlags |= fevent_GetFlag(nWhichEvent);
 	}
 
 	void FINLINE StopNotify(s32 nWhichEvent)
 	{
-		m_uEventFlags &= ~(1 << nWhichEvent);
+		m_uEventFlags &= ~fevent_GetFlag(nWhichEvent);
 	}
 
 	BOOL FINLINE OnEvent(s32 nWhichEvent, u32 uEventData1, u32 uEventData2, u32 uEventData3)
