@@ -71,7 +71,6 @@ extern HWND fdx8vid_GetWindowHandle( void );
 extern void fdx8vid_MinimizeWindow( void );
 extern void fdx8vid_RestoreWindow( void );
 
-extern BOOL fdx8vid_IsDeviceLost( void );
 extern BOOL fdx8vid_HaveFocus( void );
 
 extern void fdx8vid_EnableCursor( BOOL bEnable );

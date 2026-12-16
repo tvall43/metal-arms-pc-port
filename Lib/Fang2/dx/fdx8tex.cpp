@@ -171,8 +171,6 @@ static DWORD _nD3DSysLockFlag;
 
 static _SetTexState_t _aSetTexState[FDX8_MAX_TEX_STAGES];
 
-static LPDIRECT3DSURFACE8 _pDepthBuffer=NULL;
-
 static LPDIRECT3DSURFACE8 _pSurface=NULL, _pDepth=NULL;
 static FViewport_t *_TexViewport=NULL;
 static FViewport_t *_pActiveViewport=NULL;
@@ -1695,6 +1693,7 @@ static void* _ResLoadAlloc( u32 nTextureBytes );
 static void _ResLoadFree( void *pMemory );
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName );
 static void _ResLoadDestroy( void *pBase );
+static BOOL _CreateRenderTargetSurfaces( FTexData_t *pTexData );
 static void _ReleaseAllRenderTargets( void );
 static void _RebuildAllRenderTargets( void );
 static void _RestoreTextureStateForStage( u32 nStageNum );
@@ -2721,49 +2720,6 @@ void ftex_HeightMapToEMBM(CFTexInst *pTex, f32 *pfData, BOOL bVec3)
 //
 //
 //
-void ftex_CreateSharedDepthBuffer(u8 nBPP, u32 nWidth, u32 nHeight)
-{
-	u32 nFormatDepth;
-
-	if (nBPP == 16)
-	{
-#if FANG_PLATFORM_XB
-		nFormatDepth = D3DFMT_LIN_D16;
-#else
-		nFormatDepth = D3DFMT_D16;
-#endif
-	}
-	else
-	{
-		nFormatDepth = D3DFMT_D24S8;
-	}
-
-	if( FAILED( FDX8_pDev->CreateDepthStencilSurface(
-								nWidth,
-								nHeight,
-								(D3DFORMAT)nFormatDepth,
-								D3DMULTISAMPLE_NONE,
-								&_pDepthBuffer
-							) ) ) 
-	{
-		FASSERT_NOW_MSG("Create Shared Depth Buffer FAILED!");
-		_pDepthBuffer = NULL;
-	}
-}
-
-
-//
-//
-//
-void ftex_ClearSharedDepthBuffer( void )
-{
-	_pDepthBuffer=NULL;
-}
-
-
-//
-//
-//
 CFTexInst *ftex_CreateRenderTarget_FullScreen( FTexRenderTargetFmt_e nFormat, cchar *pszName, BOOL bPow2, FResHandle_t hRes, FResHandle_t *phRes, u32 nTexelsAcross, u32 nTexelsDown, FTextureType_e nType, BOOL bDoubleBuffer )
 {
 	#if FANG_PLATFORM_XB
@@ -2802,7 +2758,7 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 	FTexInfo_t *pTexInfo;
 	char szName2[64];
 	FResFrame_t ResFrame;
-	DWORD nUsage=0;
+	u32 i;
 
 	CFTexInst *pCFTex = NULL;
 
@@ -2834,13 +2790,18 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 	{
 		// Resource handle not provided...
 
-		pTexData[0] = (FTexData_t *)fres_CreateAndAlloc( FTEX_RESNAME, pszName, NULL, sizeof(FTexData_t), &hRes );
 		sprintf(szName2, "%s_2", pszName);
-		pTexData[1] = (FTexData_t *)fres_CreateAndAlloc( FTEX_RESNAME, szName2, NULL, sizeof(FTexData_t), &hRes );
-		if( pTexData[0] == NULL || pTexData[1] == NULL ) 
+		for( i=0; i<2; i++ ) 
 		{
-			// Could not create resource...
-			goto _CreateRenderTargetFailure;
+			pTexData[i] = (FTexData_t *)fres_CreateAndAllocAndZero( FTEX_RESNAME, i ? szName2 : pszName, _ResLoadDestroy, sizeof(FTexData_t), &hRes );
+			if( pTexData[i] == NULL ) 
+			{
+				// Could not create resource...
+				goto _CreateRenderTargetFailure;
+			}
+
+			// A device reset must find every render target in this list...
+			flinklist_AddTail( &_RootList, pTexData[i] );
 		}
 	} 
 	else 
@@ -2896,7 +2857,7 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 		&pTexInfo->nTexelsDown
 	);
 
-	pTexData[0]->nFlags = 0;
+	pTexData[0]->nFlags = (nType == FTEX_CUBE) ? FDX8TEXFLAGS_CUBE : FDX8TEXFLAGS_NONE;
 	pTexData[0]->nD3DLodCount = 1;
 	pTexData[0]->nD3DWidth = pTexInfo->nTexelsAcross;
 	pTexData[0]->nD3DHeight = pTexInfo->nTexelsDown;
@@ -2909,64 +2870,10 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 		pTexData[1]->nPerfKey = 0;
 	#endif
 
-	if (!_pDepthBuffer)
+	if( !_CreateRenderTargetSurfaces( pTexData[0] ) ) 
 	{
-		if( pTexData[0]->nD3DFormatDepth != D3DFMT_UNKNOWN ) {
-			if( FAILED( FDX8_pDev->CreateDepthStencilSurface(
-									pTexData[0]->nD3DWidth,
-									pTexData[0]->nD3DHeight,
-									pTexData[0]->nD3DFormatDepth,
-									D3DMULTISAMPLE_NONE,
-									&pTexData[0]->pD3DDepthStencil
-								) ) ) 
-			{
-				goto _CreateRenderTargetFailure;
-			}
-		}
+		goto _CreateRenderTargetFailure;
 	}
-	else
-	{
-		pTexData[0]->pD3DDepthStencil = _pDepthBuffer;
-	}
-
-	nUsage = D3DUSAGE_RENDERTARGET;
-	
-	if (nType == FTEX_2D)
-	{
-		if( FAILED( FDX8_pDev->CreateTexture(
-									pTexData[0]->nD3DWidth,
-									pTexData[0]->nD3DHeight,
-									1,
-									nUsage,
-									pTexData[0]->nD3DFormatColor,
-									D3DPOOL_DEFAULT,
-									&pTexData[0]->pD3DTexture
-								) ) ) 
-		{
-			if (!_pDepthBuffer)
-			{
-				FDX8_SAFE_RELEASE( pTexData[0]->pD3DDepthStencil );
-			}
-			goto _CreateRenderTargetFailure;
-		}
-	}
-	else if (nType == FTEX_CUBE)
-	{
-		if( FAILED( FDX8_pDev->CreateCubeTexture(
-									pTexData[0]->nD3DWidth,
-									1,
-									nUsage,
-									pTexData[0]->nD3DFormatColor,
-									D3DPOOL_DEFAULT,
-									(IDirect3DCubeTexture8**)&pTexData[0]->pD3DTexture
-								) ) ) 
-		{
-            FDX8_SAFE_RELEASE( pTexData[0]->pD3DDepthStencil );
-			goto _CreateRenderTargetFailure;
-		}
-	}
-
-	//flinklist_AddTail( &_RootList, pTexData[0] );
 
 	if (nType != FTEX_CUBE && bDoubleBuffer)
 	{
@@ -2993,52 +2900,12 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 		pTexData[1]->pD3DDepthStencil = NULL;
 		pTexData[1]->nAttachedStages = 0;
 		pTexData[1]->nTextureBytes = _ComputeTextureBytes( pTexDef );
-		//pTexData[1] = pTexData[0];
-		pTexData[1]->pD3DDepthStencil = pTexData[0]->pD3DDepthStencil;
 
-		if (nType == FTEX_2D)
+		if( !_CreateRenderTargetSurfaces( pTexData[1] ) ) 
 		{
-			if( FAILED( FDX8_pDev->CreateTexture(
-									pTexData[1]->nD3DWidth,
-									pTexData[1]->nD3DHeight,
-									1,
-									nUsage,
-									pTexData[1]->nD3DFormatColor,
-									D3DPOOL_DEFAULT,
-									&pTexData[1]->pD3DTexture
-								) ) ) 
-			{
-				FDX8_SAFE_RELEASE( pTexData[0]->pD3DTexture );
-				if (!_pDepthBuffer)
-				{
-					FDX8_SAFE_RELEASE( pTexData[0]->pD3DDepthStencil );
-				}
-				goto _CreateRenderTargetFailure;
-			}
-		}
-		else if (nType == FTEX_CUBE)
-		{
-			if( FAILED( FDX8_pDev->CreateCubeTexture(
-									pTexData[1]->nD3DWidth,
-									1,
-									nUsage,
-									pTexData[1]->nD3DFormatColor,
-									D3DPOOL_DEFAULT,
-									(IDirect3DCubeTexture8**)&pTexData[1]->pD3DTexture
-								) ) ) 
-			{
-				FDX8_SAFE_RELEASE( pTexData[0]->pD3DTexture );
-				if (!_pDepthBuffer)
-				{
-					FDX8_SAFE_RELEASE( pTexData[0]->pD3DDepthStencil );
-				}
-				goto _CreateRenderTargetFailure;
-			}
+			goto _CreateRenderTargetFailure;
 		}
 	}
-
-
-	//flinklist_AddTail( &_RootList, pTexData[1] );
 
 	if( phRes ) 
 	{
@@ -3591,6 +3458,50 @@ static void _ResLoadDestroy( void *pBase )
 
 
 //
+// Creates the Direct3D objects of a render target in D3DPOOL_DEFAULT. A device reset needs them released before and
+// created again after.
+//
+static BOOL _CreateRenderTargetSurfaces( FTexData_t *pTexData ) 
+{
+	if( pTexData->nD3DFormatDepth != D3DFMT_UNKNOWN ) 
+	{
+		if( FAILED( FDX8_pDev->CreateDepthStencilSurface(
+								pTexData->nD3DWidth,
+								pTexData->nD3DHeight,
+								pTexData->nD3DFormatDepth,
+								D3DMULTISAMPLE_NONE,
+								&pTexData->pD3DDepthStencil
+							) ) ) 
+		{
+			return FALSE;
+		}
+	}
+
+	if( pTexData->nFlags & FDX8TEXFLAGS_CUBE ) 
+	{
+		return SUCCEEDED( FDX8_pDev->CreateCubeTexture(
+								pTexData->nD3DWidth,
+								1,
+								D3DUSAGE_RENDERTARGET,
+								pTexData->nD3DFormatColor,
+								D3DPOOL_DEFAULT,
+								(IDirect3DCubeTexture8**)&pTexData->pD3DTexture
+							) );
+	}
+
+	return SUCCEEDED( FDX8_pDev->CreateTexture(
+							pTexData->nD3DWidth,
+							pTexData->nD3DHeight,
+							1,
+							D3DUSAGE_RENDERTARGET,
+							pTexData->nD3DFormatColor,
+							D3DPOOL_DEFAULT,
+							&pTexData->pD3DTexture
+						) );
+}
+
+
+//
 //
 //
 static void _ReleaseAllRenderTargets( void ) 
@@ -3635,26 +3546,7 @@ static void _RebuildAllRenderTargets( void )
 
 			FASSERT( !pTexData->pD3DTexture );
 
-			// Re-create the render target...
-			FDX8_pDev->CreateTexture(
-							pTexData->nD3DWidth,
-							pTexData->nD3DHeight,
-							pTexData->nD3DLodCount,
-							D3DUSAGE_RENDERTARGET,
-							pTexData->nD3DFormatColor,
-							D3DPOOL_DEFAULT,
-							&pTexData->pD3DTexture
-						);
-
-			if( pTexData->nD3DFormatDepth != D3DFMT_UNKNOWN ) {
-				FDX8_pDev->CreateDepthStencilSurface(
-								pTexData->nD3DWidth,
-								pTexData->nD3DHeight,
-								pTexData->nD3DFormatDepth,
-								D3DMULTISAMPLE_NONE,
-								&pTexData->pD3DDepthStencil
-							);
-			}
+			_CreateRenderTargetSurfaces( pTexData );
 		}
 	}
 }
@@ -5042,11 +4934,10 @@ BOOL CFTexInst::BeginRender_FullScreen()
 				return FALSE;
 			}
 		}
-		if ( SUCCEEDED(FDX8_pDev->SetRenderTarget(pSurface, pDepth)) )
-		{
-			pSurface->Release();
-		}
-		else 
+		// Release the surface also after a failure. A surface that is still held makes each later device reset fail.
+		HRESULT hr = FDX8_pDev->SetRenderTarget(pSurface, pDepth);
+		pSurface->Release();
+		if ( FAILED(hr) )
 		{
 			return FALSE;
 		}
@@ -5120,11 +5011,9 @@ BOOL CFTexInst::BeginRender()
 		{
 			return FALSE;
 		}
-		if (SUCCEEDED(FDX8_pDev->SetRenderTarget(pSurface, pDepth)))
-		{
-			pSurface->Release();
-		}
-		else
+		HRESULT hr = FDX8_pDev->SetRenderTarget(pSurface, pDepth);
+		pSurface->Release();
+		if ( FAILED(hr) )
 		{
 			return FALSE;
 		}
@@ -5393,39 +5282,6 @@ BOOL ftex_GetRenderWorldFlag( void )
 //
 void ftex_ClearRenderTargets( void )
 {
-	u32 i;
-	FTexData_t *pTexDef;
-	for (i=0; i<_nNumRenderTargets; i++)
-	{
-		if ( !(_aRenderTargets[i].pTexInst->GetFlags()&CFTexInst::FLAG_NORELEASE) )
-		{
-			pTexDef = _aRenderTargets[i].pTexInst->GetTexBuffer(0);
-			if (pTexDef)
-			{
-				if (pTexDef->pD3DTexture) 
-				{
-					pTexDef->pD3DTexture->Release();
-				}
-				if (pTexDef->pD3DDepthStencil)
-				{
-					pTexDef->pD3DDepthStencil->Release();
-				}
-			}
-
-			if ( !(_aRenderTargets[i].pTexInst->GetFlags()&CFTexInst::FLAG_FORCENOLAG) )
-			{
-				pTexDef = _aRenderTargets[i].pTexInst->GetTexBuffer(1);
-				if (pTexDef)
-				{
-					if (pTexDef->pD3DTexture) 
-					{
-						pTexDef->pD3DTexture->Release();
-					}
-				}
-			}
-		}
-	}
-
 	_nNumRenderTargets = 0;
 	_bRenderWorld=TRUE;
 	_TexViewport = NULL;

@@ -2493,14 +2493,14 @@ void game_DrawSolidFullScreenOverlay( f32 fAlpha, f32 fIntensity ) {
 	ColorRGBA.Set( fIntensity, fAlpha );
 
 	FViewport_t *pPreviousVP = fviewport_GetActive();
-	fviewport_SetActive( FViewport_pDefaultOrtho );
+	fviewport_SetActive( FViewport_pFullScreenOrtho );
 	FXfm_Identity.InitStackWithView();
 	frenderer_Push( FRENDERER_DRAW, NULL );
 
-	Vtx1.Set( 0.0f, FViewport_pDefaultOrtho->Res.y, 1.0f );
+	Vtx1.Set( 0.0f, FViewport_pFullScreenOrtho->Res.y, 1.0f );
 	Vtx2.Set( 0.0f, 0.0f, 1.0f );
-	Vtx3.Set( FViewport_pDefaultOrtho->Res.x, 0.0f, 1.0f );
-	Vtx4.Set( FViewport_pDefaultOrtho->Res.x, FViewport_pDefaultOrtho->Res.y, 1.0f );
+	Vtx3.Set( FViewport_pFullScreenOrtho->Res.x, 0.0f, 1.0f );
+	Vtx4.Set( FViewport_pFullScreenOrtho->Res.x, FViewport_pFullScreenOrtho->Res.y, 1.0f );
 
 	fdraw_Depth_EnableWriting( FALSE );
 	fdraw_Depth_SetTest( FDRAW_DEPTHTEST_ALWAYS );

@@ -570,7 +570,6 @@ void CWeaponScope::PlayRejectSound( void ) {
 
 
 void CWeaponScope::EnterZoomMode( u32 uTargetZoomLevel/*=0*/ ) {
-	const FViewport_t *pViewport;
 
 	FASSERT( IsCreated() );
 
@@ -582,9 +581,14 @@ void CWeaponScope::EnterZoomMode( u32 uTargetZoomLevel/*=0*/ ) {
 		m_nZoomMode = ZOOMMODE_TRANSITIONING;
 		FMATH_SETBITMASK( m_nScopeFlags, _SCOPEFLAG_TRANSITIONING_INTO_ZOOM );
 
-		pViewport = _GetMyCamera()->GetViewport();
-		m_fOrigTanHalfFOV = pViewport->fTanHalfFOVX;
-		m_fOrigHalfFOV = pViewport->fHalfFOVX;
+		// On a screen wider than 4:3 the viewport holds a wider field of view than the camera (fdx8viewport.cpp
+		// _InitViewport). The zoom works with the value of the camera, because SetFOV widens what it is given.
+		{
+			f32 fSin, fCos;
+			_GetMyCamera()->GetFOV( &m_fOrigHalfFOV );
+			fmath_SinCos( m_fOrigHalfFOV, &fSin, &fCos );
+			m_fOrigTanHalfFOV = fmath_Div( fSin, fCos );
+		}
 
 		m_fUnitZoomAnim = 0.0f;
 		m_fUnitZoomAnimSpeed = m_pUserProps->fDigitalZoomSpeed;
@@ -613,7 +617,7 @@ void CWeaponScope::EnterZoomMode( u32 uTargetZoomLevel/*=0*/ ) {
 			FMATH_SETBITMASK( m_nScopeFlags, _SCOPEFLAG_TRANSITIONING_INTO_ZOOM );
 
 			m_nTargetZoomLevel = 0;
-			m_fZoomAnimStartHalfFOV = _GetMyCamera()->GetViewport()->fHalfFOVX;
+			_GetMyCamera()->GetFOV( &m_fZoomAnimStartHalfFOV );
 			m_fZoomAnimEndHalfFOV = fmath_Atan( fmath_Div( m_fOrigTanHalfFOV, m_pUserProps->afMag[m_nTargetZoomLevel] ), 1.0f );
 
 			PlaySound( m_pUserProps->pSoundGroupActivate );
@@ -656,7 +660,7 @@ void CWeaponScope::LeaveZoomMode( BOOL bImmediately ) {
 		m_fUnitZoomAnim = 0.0f;
 		m_fUnitZoomAnimSpeed = m_pUserProps->fDigitalZoomSpeed;
 
-		m_fZoomAnimStartHalfFOV = fmath_Atan( _GetMyCamera()->GetViewport()->fTanHalfFOVX, 1.0f );
+		_GetMyCamera()->GetFOV( &m_fZoomAnimStartHalfFOV );
 		m_fZoomAnimEndHalfFOV = m_fOrigHalfFOV;
 
 		PlaySound( m_pUserProps->pSoundGroupDeactivate );
@@ -674,7 +678,7 @@ void CWeaponScope::LeaveZoomMode( BOOL bImmediately ) {
 			FMATH_CLEARBITMASK( m_nScopeFlags, _SCOPEFLAG_TRANSITIONING_INTO_ZOOM );
 			FMATH_SETBITMASK( m_nScopeFlags, _SCOPEFLAG_TRANSITIONING_OUT_OF_ZOOM );
 
-			m_fZoomAnimStartHalfFOV = fmath_Atan( _GetMyCamera()->GetViewport()->fTanHalfFOVX, 1.0f );
+			_GetMyCamera()->GetFOV( &m_fZoomAnimStartHalfFOV );
 			m_fZoomAnimEndHalfFOV = m_fOrigHalfFOV;
 
 			PlaySound( m_pUserProps->pSoundGroupDeactivate );

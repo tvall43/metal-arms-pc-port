@@ -714,10 +714,12 @@ void CMsgBox::_DimScreen( void ) {
 	CFVec3 vtx0, vtx1, vtx2, vtx3;
 	color.Set( 0.0f, 0.20f );
 
-	vtx0.Set( 0.0f, FViewport_pDefaultOrtho->Res.y, 1.0f );
+	vtx0.Set( 0.0f, FViewport_pFullScreenOrtho->Res.y, 1.0f );
 	vtx1.Set( 0.0f, 0.0f, 1.0f );
-	vtx2.Set( FViewport_pDefaultOrtho->Res.x, 0.0f, 1.0f );
-	vtx3.Set( FViewport_pDefaultOrtho->Res.x, FViewport_pDefaultOrtho->Res.y, 1.0f );
+	vtx2.Set( FViewport_pFullScreenOrtho->Res.x, 0.0f, 1.0f );
+	vtx3.Set( FViewport_pFullScreenOrtho->Res.x, FViewport_pFullScreenOrtho->Res.y, 1.0f );
+
+	FViewport_t *pBoxVP = fviewport_SetActive( FViewport_pFullScreenOrtho );
 
 	fdraw_Depth_EnableWriting( FALSE );
 	fdraw_Depth_SetTest( FDRAW_DEPTHTEST_ALWAYS );
@@ -726,6 +728,7 @@ void CMsgBox::_DimScreen( void ) {
 	fdraw_SetTexture( NULL );
 
 	fdraw_SolidQuad( &vtx0, &vtx1, &vtx2, &vtx3, &color );
+	fviewport_SetActive( pBoxVP );
 }
 
 

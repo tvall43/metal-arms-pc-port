@@ -2866,6 +2866,8 @@ static BOOL _Draw( void ) {
 		{
 			u32 nSecs = (u32)_MenuState.fModeTimer;
 			if( nSecs & 0x3 ) {
+				// Lay the text out on the 4:3 canvas. A wider viewport puts this row below the screen.
+				pPrevViewport = fviewport_SetActive( _pViewportOrtho3D );
 				if( Gamepad_nPortOnlineMask ) {
 					ftext_Printf( 0.5f, 0.65f, 
 								L"~f1~C%ls~w0~ac~s1.20%ls",
@@ -2877,6 +2879,7 @@ static BOOL _Draw( void ) {
 								WprDataTypes_pwszPressStartColor,
 								Game_apwszPhrases[GAMEPHRASE_INSERT_CONTROLLER] );
 				}			
+				fviewport_SetActive( pPrevViewport );
 			}
 		}	
 		// fall through to next case...

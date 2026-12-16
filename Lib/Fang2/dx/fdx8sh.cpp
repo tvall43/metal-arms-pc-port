@@ -252,8 +252,6 @@ u8 m_nLM;
 u32 _nNumSReflectTargets=0;
 fsh_ReflectTarget_t _aSReflectTargets[MAX_SREFLECT_TARGETS];
 CFTexInst *_pFullScrTarget, *_pFullScrLoRes;
-LPDIRECT3DCUBETEXTURE8 _pFullScrTarget_D3DTex=NULL;
-LPDIRECT3DSURFACE8 _pFullScrTarget_D3DSurf=NULL;
 
 f32 _fLayerAlpha=1.0f;
 CFColorRGBA _fSurfaceColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -1537,20 +1535,6 @@ void fsh_CreateFullScreenTarget()
 	char szName[16];
 	sprintf(szName, "FullScr");
 	_pFullScrTarget = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C24_A8_D24_S8, szName, FALSE, FRES_NULLHANDLE, NULL, 128, 128, FTEX_CUBE);
-	_pFullScrTarget_D3DTex = NULL;
-	_pFullScrTarget_D3DSurf = NULL;
-	if (_pFullScrTarget)
-	{
-		if (_pFullScrTarget->GetTexDef())
-		{
-			if (_pFullScrTarget->GetTexDef()->pTexData)
-			{
-				_pFullScrTarget_D3DTex = (LPDIRECT3DCUBETEXTURE8)_pFullScrTarget->GetTexDef()->pTexData->pD3DTexture;
-				_pFullScrTarget_D3DSurf = (LPDIRECT3DSURFACE8)_pFullScrTarget->GetTexDef()->pTexData->pD3DDepthStencil;
-			}
-		}
-	}
-	_pFullScrTarget->SetFlag(CFTexInst::FLAG_NORELEASE);
 }
 
 //Activates fullscreen target (used by liquids).
@@ -2351,6 +2335,21 @@ BOOL fsh_Fog_IsEnabled( void )
 	return _bFogEnabled;
 }
 
+//Set the vertex shader constants that are set only once. A device reset loses them.
+FSTATIC void _SetVertexShaderConstants()
+{
+	FDX8_pDev->SetVertexShaderConstant(CV_ZERO, D3DXVECTOR4(0.0f, 0.0f, 0.0f, 0.0f), 1);
+	FDX8_pDev->SetVertexShaderConstant(CV_ONE, D3DXVECTOR4(1.0f, 1.0f, 1.0f, 1.0f), 1);
+	FDX8_pDev->SetVertexShaderConstant(CV_EPS, D3DXVECTOR4(0.0001f, 0.0001f, 0.0001f, 1.0f/255.0f), 1);
+	FDX8_pDev->SetVertexShaderConstant(CV_HALF, D3DXVECTOR4(0.5f, 0.5f, 0.5f, 1.0f), 1);
+	FDX8_pDev->SetVertexShaderConstant(CV_FACTOR, D3DXVECTOR4(1.0f, 1.0f, 1.0f, 1.0f), 1);
+	FDX8_pDev->SetVertexShaderConstant(CV_DETAIL_SCALE, D3DXVECTOR4(4.0f, 4.0f, 4.0f, 4.0f), 1);
+
+	//f0 = 1.0f/(far_z - near_z), f1 = -near_z/(far_z-near_z), f2 = -1.0f/(maxy-miny), f3 = maxy/(maxy-miny)
+	FDX8_pDev->SetVertexShaderConstant(CV_FOG_DEPTH, fsh_fFogConst, 1);
+	FDX8_pDev->SetVertexShaderConstant(CV_FOG_MIN, D3DXVECTOR4(0.0f, 0.0f, 0.0f, 0.5f), 1);
+}
+
 //Create vertex shaders based on included data.
 FSTATIC void _SetupVertexShaders()
 {
@@ -2371,16 +2370,7 @@ FSTATIC void _SetupVertexShaders()
 		}
 		#endif
 	}
-	FDX8_pDev->SetVertexShaderConstant(CV_ZERO, D3DXVECTOR4(0.0f, 0.0f, 0.0f, 0.0f), 1);
-	FDX8_pDev->SetVertexShaderConstant(CV_ONE, D3DXVECTOR4(1.0f, 1.0f, 1.0f, 1.0f), 1);
-	FDX8_pDev->SetVertexShaderConstant(CV_EPS, D3DXVECTOR4(0.0001f, 0.0001f, 0.0001f, 1.0f/255.0f), 1);
-	FDX8_pDev->SetVertexShaderConstant(CV_HALF, D3DXVECTOR4(0.5f, 0.5f, 0.5f, 1.0f), 1);
-	FDX8_pDev->SetVertexShaderConstant(CV_FACTOR, D3DXVECTOR4(1.0f, 1.0f, 1.0f, 1.0f), 1);
-	FDX8_pDev->SetVertexShaderConstant(CV_DETAIL_SCALE, D3DXVECTOR4(4.0f, 4.0f, 4.0f, 4.0f), 1);
-
-	//f0 = 1.0f/(far_z - near_z), f1 = -near_z/(far_z-near_z), f2 = -1.0f/(maxy-miny), f3 = maxy/(maxy-miny)
-	FDX8_pDev->SetVertexShaderConstant(CV_FOG_DEPTH, fsh_fFogConst, 1);
-	FDX8_pDev->SetVertexShaderConstant(CV_FOG_MIN, D3DXVECTOR4(0.0f, 0.0f, 0.0f, 0.5f), 1);
+	_SetVertexShaderConstants();
 
 	//TEMP(R46): log every vertex-shader handle once so future logs decode sh= handles exactly.
 	{
@@ -3880,6 +3870,11 @@ void _SetRenderStates()
 		ftex_SetTexAddress(1, TRUE, TRUE);
 		ftex_SetTexAddress(2, TRUE, TRUE);
 		ftex_SetTexAddress(3, TRUE, TRUE);
+		#if !FANG_PLATFORM_XB
+		// _HandleLightingPass flags the spot texture stages 0 and 2 as projected.
+		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( 0, D3DTTFF_DISABLE );
+		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( 2, D3DTTFF_DISABLE );
+		#endif
 	}
 
     if (FSh_bShadowRender)
@@ -4419,7 +4414,13 @@ FSTATIC void _HandleLightingPass( void )
 			//Spot texture and TexKill texture must be clamped to work correctly.
 			ftex_SetTexAddress(s, FALSE, FALSE);
 
+			#if FANG_PLATFORM_XB
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( s, D3DTTFF_DISABLE);
+			#else
+			// The spot vertex shaders put the distance along the light into w, as the shadow shaders do (see
+			// fshadow_SetupShadowPass), so the spot stage is flagged projected too.
+			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( s, D3DTTFF_COUNT4 | D3DTTFF_PROJECTED);
+			#endif
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( s+1, D3DTTFF_DISABLE);
 			ftex_SetTexAddress(s+1, FALSE, FALSE);
 
@@ -6364,18 +6365,6 @@ FSTATIC BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent )
 			}
 			_pNormalizeCube=NULL;
 
-			if (_pFullScrTarget_D3DTex)
-			{
-				_pFullScrTarget_D3DTex->Release();
-				_pFullScrTarget_D3DTex = NULL;
-			}
-
-			if (_pFullScrTarget_D3DSurf)
-			{
-				_pFullScrTarget_D3DSurf->Release();
-				_pFullScrTarget_D3DSurf = NULL;
-			}
-
 			_DeleteVertexShaders();
 			_DeletePixelShaders();
 
@@ -6391,6 +6380,7 @@ FSTATIC BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent )
 			break;
 
 		case FDX8VID_EVENT_POST_RESET:
+			_SetVertexShaderConstants();
 			break;
 	}
 

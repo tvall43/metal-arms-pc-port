@@ -391,6 +391,7 @@ static u32  _nScreenWidth			= 640;
 static u32  _nScreenHeight		= 480;
 static u32  _nColorBits			= 32;
 static BOOL _bFullscreen		= FALSE;
+static u32  _nDisplay			= 0;	// D3D adapter number, 0 = the main display of Windows
 static u32  _nMSAA				= 0;	//R139: requested sample count, 0=off
 static s32  _nFrameRateCap		= 60;	// frames per second while the governor is off, 0 = no limit
 
@@ -412,6 +413,7 @@ static s32  _nFrameRateCap		= 60;	// frames per second while the governor is off
 #define _ID_START_DEV		1014
 #define _ID_MSAA			1015
 #define _ID_MODS			1016
+#define _ID_DISPLAY			1017
 
 static HWND _hwndStatus = NULL;
 static BOOL _bStartRequested = FALSE;
@@ -595,6 +597,9 @@ static void _LoadConfig( void )
 	_nScreenHeight = oSettings.ReadCustomInt( "Video", "Height", 480 );
 	_nColorBits    = oSettings.ReadCustomInt( "Video", "ColorBits", 32 );
 	_bFullscreen   = oSettings.ReadCustomInt( "Video", "Fullscreen", 0 ) ? TRUE : FALSE;
+#if !defined(__APPLE__)
+	_nDisplay      = oSettings.ReadCustomInt( "Video", "Display", 0 );
+#endif
 	//R139: MSAA is a requested sample count; 1x is not a D3D multisample type,
 	//and more than 16 is clamped rather than silently ignored. Default off.
 	{
@@ -716,6 +721,7 @@ static void _SaveConfig( void )
 	oSettings.WriteCustomInt( "Video", "Height", _nScreenHeight );
 	oSettings.WriteCustomInt( "Video", "ColorBits", _nColorBits );
 	oSettings.WriteCustomInt( "Video", "Fullscreen", _bFullscreen ? 1 : 0 );
+	oSettings.WriteCustomInt( "Video", "Display", (int)_nDisplay );
 	oSettings.WriteCustomInt( "Video", "MSAA", (int)_nMSAA );
 	oSettings.WriteCustomInt( "Video", "FrameRateCap", (int)_nFrameRateCap );
 	if( _bDevMode ) {
@@ -753,15 +759,52 @@ static const _ModeEntry_t _aModes[] = {
 };
 static const u32 _cModes = sizeof(_aModes) / sizeof(_aModes[0]);
 
-// Returns the index of the stored mode, or -1.
+// The resolution list of the launch dialog: the modes above, the desktop size and the size in ma_win.ini. The ini
+// size is in the list so that the dialog keeps a size the list above does not have.
+static _ModeEntry_t _aDialogModes[_cModes + 2];
+static u32 _cDialogModes;
+static _ModeEntry_t _DialogDesktop;
+
+// The desktop size of each display. The index is the D3D adapter number, the value of Display in ma_win.ini.
+static _ModeEntry_t _aDisplays[16];
+static u32 _cDisplays;
+
+static void _FindDisplays( void )
+{
+	IDirect3D8 *pD3D = Direct3DCreate8( D3D_SDK_VERSION );
+	if( !pD3D ) {
+		return;
+	}
+	_cDisplays = FMATH_MIN( pD3D->GetAdapterCount(), sizeof(_aDisplays) / sizeof(_aDisplays[0]) );
+	for( u32 i = 0; i < _cDisplays; i++ ) {
+		D3DDISPLAYMODE Mode;
+		if( SUCCEEDED( pD3D->GetAdapterDisplayMode( i, &Mode ) ) ) {
+			_aDisplays[i].nWidth = Mode.Width;
+			_aDisplays[i].nHeight = Mode.Height;
+		}
+	}
+	pD3D->Release();
+}
+
+// Returns the index of the mode in the dialog list, or -1.
 static s32 _FindMode( u32 nWidth, u32 nHeight )
 {
-	for( u32 i = 0; i < _cModes; i++ ) {
-		if( _aModes[i].nWidth == nWidth && _aModes[i].nHeight == nHeight ) {
+	for( u32 i = 0; i < _cDialogModes; i++ ) {
+		if( _aDialogModes[i].nWidth == nWidth && _aDialogModes[i].nHeight == nHeight ) {
 			return (s32)i;
 		}
 	}
 	return -1;
+}
+
+static void _AddDialogMode( u32 nWidth, u32 nHeight )
+{
+	if( nWidth == 0 || nHeight == 0 || _FindMode( nWidth, nHeight ) >= 0 || _cDialogModes >= _cModes + 2 ) {
+		return;
+	}
+	_aDialogModes[_cDialogModes].nWidth = nWidth;
+	_aDialogModes[_cDialogModes].nHeight = nHeight;
+	_cDialogModes++;
 }
 
 // ---------------------------------------------------------------------------
@@ -835,14 +878,21 @@ static void _ReadControls( HWND hwndDlg )
 	_GetCtrlText( hwndDlg, _ID_LEVELEDIT, _szLevelFile, sizeof(_szLevelFile) );
 	_GetCtrlText( hwndDlg, _ID_SSHOTEDIT, _szScreenshotDir, sizeof(_szScreenshotDir) );
 
+	// The main display stands in for a display that is not connected, and the
+	// ini then keeps the number of that display.
+	const LRESULT nDisplay = SendDlgItemMessage( hwndDlg, _ID_DISPLAY, CB_GETCURSEL, 0, 0 );
+	if( nDisplay != CB_ERR && ( nDisplay != 0 || _nDisplay < _cDisplays ) ) {
+		_nDisplay = (u32)nDisplay;
+	}
+
 	// The resolution and colour depth are combo boxes, so read the selection
 	// rather than the text.
 	HWND hwndWidth = GetDlgItem( hwndDlg, _ID_WIDTH );
 	if( hwndWidth ) {
 		const LRESULT nSel = SendMessage( hwndWidth, CB_GETCURSEL, 0, 0 );
-		if( nSel != CB_ERR && (u32)nSel < _cModes ) {
-			_nScreenWidth  = _aModes[nSel].nWidth;
-			_nScreenHeight = _aModes[nSel].nHeight;
+		if( nSel != CB_ERR && (u32)nSel < _cDialogModes ) {
+			_nScreenWidth  = _aDialogModes[nSel].nWidth;
+			_nScreenHeight = _aDialogModes[nSel].nHeight;
 		}
 	}
 
@@ -1068,6 +1118,46 @@ static void _OnExtractIso( HWND hwndDlg )
 	MessageBoxA( hwndDlg, sz, "Metal Arms", MB_OK | MB_ICONINFORMATION );
 }
 
+// Fills the resolution list for a display and selects a size in it.
+static void _FillModeList( HWND hwndModes, _ModeEntry_t Desktop, _ModeEntry_t Select )
+{
+	_DialogDesktop = Desktop;
+	_cDialogModes = 0;
+	for( u32 i = 0; i < _cModes; i++ ) {
+		_AddDialogMode( _aModes[i].nWidth, _aModes[i].nHeight );
+	}
+	_AddDialogMode( Desktop.nWidth, Desktop.nHeight );
+	_AddDialogMode( _nScreenWidth, _nScreenHeight );
+
+	SendMessage( hwndModes, CB_RESETCONTENT, 0, 0 );
+	for( u32 i = 0; i < _cDialogModes; i++ ) {
+		char szText[48];
+		const BOOL bDesktop = ( _aDialogModes[i].nWidth == Desktop.nWidth && _aDialogModes[i].nHeight == Desktop.nHeight );
+		snprintf( szText, sizeof(szText), "%u x %u%s", _aDialogModes[i].nWidth, _aDialogModes[i].nHeight,
+			bDesktop ? " (desktop)" : "" );
+		SendMessage( hwndModes, CB_ADDSTRING, 0, (LPARAM)szText );
+	}
+	const s32 nMode = _FindMode( Select.nWidth, Select.nHeight );
+	SendMessage( hwndModes, CB_SETCURSEL, ( nMode >= 0 ? nMode : 0 ), 0 );
+}
+
+static void _OnDisplayChange( HWND hwndDlg )
+{
+	HWND hwndModes = GetDlgItem( hwndDlg, _ID_WIDTH );
+	const LRESULT nDisplay = SendDlgItemMessage( hwndDlg, _ID_DISPLAY, CB_GETCURSEL, 0, 0 );
+	const LRESULT nMode = SendMessage( hwndModes, CB_GETCURSEL, 0, 0 );
+	if( nDisplay == CB_ERR || nMode == CB_ERR ) {
+		return;
+	}
+
+	// The desktop size stays the desktop size, on the new display.
+	_ModeEntry_t Select = _aDialogModes[nMode];
+	if( Select.nWidth == _DialogDesktop.nWidth && Select.nHeight == _DialogDesktop.nHeight ) {
+		Select = _aDisplays[nDisplay];
+	}
+	_FillModeList( hwndModes, _aDisplays[nDisplay], Select );
+}
+
 static LRESULT CALLBACK _DlgProc( HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
 {
 	switch( uMsg ) {
@@ -1076,6 +1166,7 @@ static LRESULT CALLBACK _DlgProc( HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
 		case _ID_BROWSE:		_OnBrowseMasterFile( hwndDlg ); return 0;
 		case _ID_BROWSE_SSHOT:	_OnBrowseScreenshotDir( hwndDlg ); return 0;
 		case _ID_EXTRACT_ISO:	_OnExtractIso( hwndDlg ); return 0;
+		case _ID_DISPLAY:		if( HIWORD( wParam ) == CBN_SELCHANGE ) { _OnDisplayChange( hwndDlg ); } return 0;
 		case _ID_START:		if( _OnStart( hwndDlg, FALSE ) ) { DestroyWindow( hwndDlg ); } return 0;
 		case _ID_START_DEV:	if( _OnStart( hwndDlg, TRUE ) ) { DestroyWindow( hwndDlg ); } return 0;
 		case _ID_CANCEL:		DestroyWindow( hwndDlg ); return 0;
@@ -1096,7 +1187,7 @@ static LRESULT CALLBACK _DlgProc( HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
 	return DefWindowProcA( hwndDlg, uMsg, wParam, lParam );
 }
 
-static void _AddCombo( HWND hwndDlg, int nID, int nX, int nY, int nW )
+static HWND _AddCombo( HWND hwndDlg, int nID, int nX, int nY, int nW )
 {
 	// The height here is the height of the dropped list; the control's own
 	// height is set below. Leaving it at 200 pushed every following control
@@ -1107,14 +1198,8 @@ static void _AddCombo( HWND hwndDlg, int nID, int nX, int nY, int nW )
 		nX, nY, nW, 200, hwndDlg, (HMENU)(INT_PTR)nID, _hInstance, NULL );
 	if( hwnd ) {
 		SetWindowPos( hwnd, HWND_TOP, nX, nY, nW, 24, SWP_NOZORDER | SWP_NOACTIVATE );
-		for( u32 i = 0; i < _cModes; i++ ) {
-			char szText[32];
-			snprintf( szText, sizeof(szText), "%u x %u", _aModes[i].nWidth, _aModes[i].nHeight );
-			SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)szText );
-		}
-		const s32 nMode = _FindMode( _nScreenWidth, _nScreenHeight );
-		SendMessage( hwnd, CB_SETCURSEL, ( nMode >= 0 ? nMode : 0 ), 0 );
 	}
+	return hwnd;
 }
 
 static void _AddButton( HWND hwndDlg, int nID, const char *pszText, int nX, int nY, int nW, int nH )
@@ -1162,15 +1247,41 @@ static void _CreateDialogControls( HWND hwndDlg )
 	_AddButton( hwndDlg, _ID_BROWSE_SSHOT, "Browse...", nCtrlX + nCtrlW + 8, nY, 80, 24 );
 	nY += 32;
 
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Resolution:" );
-	_AddCombo( hwndDlg, _ID_WIDTH, nCtrlX, nY, 110 );
-	_AddLabel( hwndDlg, 230, nY + 4, 38, 20, "MSAA:" );
+	const u32 nDisplay = ( _nDisplay < _cDisplays ) ? _nDisplay : 0;
+	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Display:" );
 	{
+		HWND hwnd = _AddCombo( hwndDlg, _ID_DISPLAY, nCtrlX, nY, 200 );
+		for( u32 i = 0; i < _cDisplays; i++ ) {
+			char szText[48];
+			snprintf( szText, sizeof(szText), "%u: %u x %u%s", i, _aDisplays[i].nWidth, _aDisplays[i].nHeight,
+				( i == 0 ) ? " (main)" : "" );
+			SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)szText );
+		}
+		SendMessage( hwnd, CB_SETCURSEL, nDisplay, 0 );
+	}
+	{
+		HWND hwnd = CreateWindowEx( 0, "BUTTON", "Fullscreen",
+			WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+			nCtrlX + 208, nY + 2, 100, 20, hwndDlg, (HMENU)(INT_PTR)_ID_FULLSCREEN, _hInstance, NULL );
+		if( hwnd ) {
+			SendMessage( hwnd, BM_SETCHECK, _bFullscreen ? BST_CHECKED : BST_UNCHECKED, 0 );
+		}
+	}
+	nY += 32;
+
+	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Resolution:" );
+	{
+		const _ModeEntry_t Saved = { _nScreenWidth, _nScreenHeight };
+		_FillModeList( _AddCombo( hwndDlg, _ID_WIDTH, nCtrlX, nY, 200 ), _aDisplays[nDisplay], Saved );
+	}
+	_AddLabel( hwndDlg, nCtrlX + 208, nY + 4, 48, 20, "MSAA:" );
+	{
+		const int nMSAAX = nCtrlX + 260;
 		HWND hwnd = CreateWindowEx( 0, "COMBOBOX", "",
 			WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
-			268, nY, 62, 120, hwndDlg, (HMENU)(INT_PTR)_ID_MSAA, _hInstance, NULL );
+			nMSAAX, nY, 62, 120, hwndDlg, (HMENU)(INT_PTR)_ID_MSAA, _hInstance, NULL );
 		if( hwnd ) {
-			SetWindowPos( hwnd, HWND_TOP, 268, nY, 62, 24, SWP_NOZORDER | SWP_NOACTIVATE );
+			SetWindowPos( hwnd, HWND_TOP, nMSAAX, nY, 62, 24, SWP_NOZORDER | SWP_NOACTIVATE );
 			static const u32 aMSAA[] = { 0, 2, 4, 8, 16 };
 			static const char *aszMSAA[] = { "Off", "2x", "4x", "8x", "16x" };
 			int nSel = 0;
@@ -1181,15 +1292,6 @@ static void _CreateDialogControls( HWND hwndDlg )
 				}
 			}
 			SendMessage( hwnd, CB_SETCURSEL, nSel, 0 );
-		}
-	}
-	{
-		const int nFSX = 338;
-		HWND hwnd = CreateWindowEx( 0, "BUTTON", "Fullscreen",
-			WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-			nFSX, nY + 2, 100, 20, hwndDlg, (HMENU)(INT_PTR)_ID_FULLSCREEN, _hInstance, NULL );
-		if( hwnd ) {
-			SendMessage( hwnd, BM_SETCHECK, _bFullscreen ? BST_CHECKED : BST_UNCHECKED, 0 );
 		}
 	}
 	nY += 32;
@@ -1246,6 +1348,15 @@ static void _CreateDialogControls( HWND hwndDlg )
 	_AddButton( hwndDlg, _ID_CANCEL, "Cancel", 330, nY, 80, 26 );
 }
 
+// Returns the DPI mode that the thread had before, or NULL if this Windows does not know the mode.
+static DPI_AWARENESS_CONTEXT _SetThreadDpi( DPI_AWARENESS_CONTEXT hContext )
+{
+	typedef DPI_AWARENESS_CONTEXT ( WINAPI *_SetThreadDpi_t )( DPI_AWARENESS_CONTEXT );
+	const _SetThreadDpi_t pSetThreadDpi =
+		(_SetThreadDpi_t)(void *)GetProcAddress( GetModuleHandleA( "user32.dll" ), "SetThreadDpiAwarenessContext" );
+	return pSetThreadDpi ? pSetThreadDpi( hContext ) : NULL;
+}
+
 // Returns TRUE if the user asked to start the game.
 static BOOL _ShowStartupDialog( void )
 {
@@ -1264,7 +1375,7 @@ static BOOL _ShowStartupDialog( void )
 		WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
 		"MetalArmsStartup", "Metal Arms",
 		WS_POPUPWINDOW | WS_CAPTION | WS_VISIBLE,
-		CW_USEDEFAULT, CW_USEDEFAULT, 470, 300,
+		CW_USEDEFAULT, CW_USEDEFAULT, 470, 332,
 		NULL, NULL, _hInstance, NULL );
 	if( !hwndDlg ) {
 		return FALSE;
@@ -1499,7 +1610,7 @@ static BOOL _RunGame( void )
 	FVidWin_t* pVidWin = &GameloopParms.VidWin;
 	memset( pVidWin, 0, sizeof(*pVidWin) );
 	pVidWin->VidDev.nFlags		= FVID_DEVFLAG_NONE;
-	pVidWin->VidDev.nOrdinal		= 0;
+	pVidWin->VidDev.nOrdinal		= (u8)FMATH_MIN( _nDisplay, 255 );
 	pVidWin->VidDev.nRenderer	= FVID_RENDERER_HARDWARE;
 	strcpy( pVidWin->VidDev.szName, "Default" );
 
@@ -1642,6 +1753,20 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
 	AddVectoredExceptionHandler( 1, _CrashLogger );
 
+	// Windows gives real pixel sizes only to a process that says it handles
+	// high-DPI screens. Without this, a desktop scaled to 150 percent reports
+	// a smaller size, and Windows stretches the window of the game.
+	// SetProcessDpiAwarenessContext, for a newer Windows, covers every display
+	// with its own scaling; SetProcessDPIAware covers only the main one.
+	{
+		typedef BOOL ( WINAPI *_SetProcessDpi_t )( DPI_AWARENESS_CONTEXT );
+		const _SetProcessDpi_t pSetProcessDpi =
+			(_SetProcessDpi_t)(void *)GetProcAddress( GetModuleHandleA( "user32.dll" ), "SetProcessDpiAwarenessContext" );
+		if( !pSetProcessDpi || !pSetProcessDpi( DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 ) ) {
+			SetProcessDPIAware();
+		}
+	}
+
 	CoInitialize( NULL );
 
 	CSettings::SetSettingsFilename( "ma_win.ini" );
@@ -1700,9 +1825,20 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		return 0;
 	}
 
-	if( !_ShowStartupDialog() ) {
-		CoUninitialize();
-		return 0;
+	// The displays come first, as the dialog then runs in a mode where Windows
+	// reports scaled sizes. The dialog has fixed pixel sizes, so Windows scales
+	// it to a size that can be read on each display.
+	_FindDisplays();
+	{
+		const DPI_AWARENESS_CONTEXT hGameDpi = _SetThreadDpi( DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED );
+		const BOOL bStart = _ShowStartupDialog();
+		if( hGameDpi ) {
+			_SetThreadDpi( hGameDpi );
+		}
+		if( !bStart ) {
+			CoUninitialize();
+			return 0;
+		}
 	}
 
 	// The launch dialog can change Debug/LogFile; _OpenLog above ran before it.

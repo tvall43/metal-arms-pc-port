@@ -184,6 +184,10 @@ extern fViewport_Callback FViewport_CallbackFunc;
 
 extern FViewport_t *FViewport_pDefaultOrtho;
 
+// The default ortho viewport is the 4:3 text canvas once launcher_SetupTextCanvas() ran. This one always covers the
+// whole screen. Use it to darken the picture.
+extern FViewport_t *FViewport_pFullScreenOrtho;
+
 
 // Note:
 //

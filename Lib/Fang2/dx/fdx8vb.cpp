@@ -624,13 +624,17 @@ static void _PostReset( void ) {
 				if( pVB->bSoftwareVP ) {
 					nUsage |= D3DUSAGE_SOFTWAREPROCESSING;
 				}
+				if( pVB->nInfoIndex == -1 ) {
+					// The only dynamic VBs for a vertex shader are those of the point sprites...
+					nUsage |= D3DUSAGE_POINTS;
+				}
 			#endif
 
 			// Re-create the VB...
 			FDX8_pDev->CreateVertexBuffer(
 						pVB->nBytesPerVertex * pVB->nVtxCount,
 						nUsage,
-						pVB->hVertexShader,
+						(pVB->nInfoIndex == -1) ? 0 : pVB->hVertexShader,
 						D3DPOOL_DEFAULT,
 						&pVB->pDXVB
 					);

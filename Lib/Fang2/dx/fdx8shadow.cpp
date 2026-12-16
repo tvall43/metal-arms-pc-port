@@ -121,10 +121,6 @@ typedef struct
 } Shadow_Light_t;
 
 CFTexInst *_pShadowBuffers[NUM_SHADOW_BUFFERS];
-//Store DX interfaces so I can directly release them
-LPDIRECT3DTEXTURE8 _pDXTexResource[NUM_SHADOW_BUFFERS];
-LPDIRECT3DSURFACE8 _pDXSurfResource[3];
-//
 Shadow_Buffer_Data_t aShadowData[NUM_SHADOW_BUFFERS];
 Shadow_Buffer_Data_t aShadowLOD[100];
 Shadow_Light_t _aShadowSubmit[100];
@@ -445,87 +441,23 @@ void fshadow_CreateShadowBuffers()
 {
 	int i, n=0;
 	char szName[16];
-	FTexData_t *pTexDef;
 
-	ftex_CreateSharedDepthBuffer(16, 256, 256);
 	for (i=0; i<NUM_512; i++, n++)
 	{
 		sprintf(szName, "SBuf_%d", n);
 		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, 256, 256, FTEX_2D, FALSE);
-         
-		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
-
-		if (!_pShadowBuffers[n]) return;
-
-		//Store DX interfaces so I can release them later.
-		pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
-		_pDXTexResource[n] = pTexDef->pD3DTexture;
-
-		if (i == 0)
-		{
-			_pDXSurfResource[0] = pTexDef->pD3DDepthStencil;
-		}
 	}
 
-	ftex_CreateSharedDepthBuffer(16, 256, 256);
 	for (i=0; i<NUM_256; i++, n++)
 	{
 		sprintf(szName, "SBuf_%d", n);
 		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, 256, 256, FTEX_2D, FALSE);
-
-		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
-
-		//Store DX interfaces so I can release them later.
-		pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
-		_pDXTexResource[n] = pTexDef->pD3DTexture;
-
-		if (i == 0)
-		{
-			_pDXSurfResource[1] = pTexDef->pD3DDepthStencil;
-		}
 	}
 	
-	ftex_CreateSharedDepthBuffer(16, 128, 128);
 	for (i=0; i<NUM_128; i++, n++)
 	{
 		sprintf(szName, "SBuf_%d", n);
 		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, 128, 128, FTEX_2D, FALSE);
-
-		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
-
-		//Store DX interfaces so I can release them later.
-		pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
-		_pDXTexResource[n] = pTexDef->pD3DTexture;
-
-		if (i == 0)
-		{
-			_pDXSurfResource[2] = pTexDef->pD3DDepthStencil;
-		}
-	}
-
-	ftex_ClearSharedDepthBuffer();
-}
-
-void fshadow_DeleteShadowBuffers()
-{
-	s32 i, n=0;
-	if (!_pShadowBuffers[n]) return;
-
-	//Release DX interfaces, application memory is taken care of by the heap system.
-	for (i=0; i<NUM_SHADOW_BUFFERS; i++)
-	{
-		if (_pDXTexResource[i])
-		{
-			_pDXTexResource[i]->Release();
-		}
-	}
-
-	for (i=0; i<3; i++)
-	{
-		if (_pDXSurfResource[i])
-		{
-			_pDXSurfResource[i]->Release();
-		}
 	}
 }
 
@@ -698,6 +630,24 @@ BOOL _BuildShadowMtx(Shadow_Buffer_Data_t *pData, u32 nIdx, u32 nType)
 
 	f32 fMag = pData->vViewDir.Mag();
 	pData->vViewDir.Unitize();
+
+	// A light inside the bounding sphere of its caster cannot be fitted with a shadow frustum that holds the
+	// whole caster. Within 0.58 radii of the centre the half angle below passes 90 degrees, and the receive
+	// projection in _LightPerspective (0.5 / tan) then mirrors, so every receiver reads the caster's own
+	// texels and the map shows as a black square that moves with the caster. RangerXT's fork reports such a
+	// square on a Loader, a bot that carries its own light. The light still lights the caster, and the other
+	// lights still shadow it. The check above only catches a light within 0.1 ft of the centre.
+	if (fMag < pData->pMesh->m_BoundSphere_MS.m_fRadius)
+	{
+		static u32 _nInsideReported = 0;
+		if (_nInsideReported < 8)
+		{
+			_nInsideReported++;
+			DEVPRINTF( "[ma] fshadow: a light (type %u) is %.2f ft from a caster of radius %.2f, inside its bounds, so it casts no shadow of that caster.\n",
+					   (u32)pData->pLight->m_nType, fMag, pData->pMesh->m_BoundSphere_MS.m_fRadius );
+		}
+		return FALSE;
+	}
 	
 	pData->vViewUp.Set(0, 1, 0);
 	if ( FMATH_FABS(pData->vViewDir.y) > 0.90f )
@@ -746,7 +696,9 @@ f32 fshadow_GetShadowMtx(CFLight *pLight, CFVec3 *pPos, CFVec3* pDir, CFVec3* pU
 	return 0;
 }
 
-Shadow_Buffer_Data_t *pShadowLights[50];
+#define _MAX_SHADOW_LIGHTS		50
+
+Shadow_Buffer_Data_t *pShadowLights[_MAX_SHADOW_LIGHTS];
 u32 nShadowLights;
 
 f32 _CheckRangeFromCurCamera(CFMeshInst *pMesh)
@@ -863,7 +815,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 					for (i=0; i<_nShadowBufUsed; i++)
 					{
 						nBufIdx = _FindShadowBuffer(aShadowData[0].pLight, nMeshIdx);
-						if (nBufIdx > -1)
+						if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS)
 						{
 							nPasses++;
 							pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -877,7 +829,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 					do
 					{
 						nBufIdx = _FindShadowBuffer(aShadowData[0].pLight, nMeshIdx);
-						if (nBufIdx > -1)
+						if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS)
 						{
 							nPasses++;
 							pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -896,7 +848,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 				do
 				{
 					nBufIdx = _FindShadowBuffer_LOD(aShadowLOD[0].pLight, nMeshIdx);
-					if (nBufIdx > -1)
+					if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS)
 					{
 						nPasses++;
 						pShadowLights[nShadowLights++] = &aShadowLOD[nBufIdx];
@@ -933,7 +885,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 						do
 						{
 							nBufIdx = _FindShadowBuffer(pVolume->pLight[i], nMeshIdx);
-							if (nBufIdx > -1 && (pVolume->pLight[i]->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
+							if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS && (pVolume->pLight[i]->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
 							{
 								nPasses++;
 								pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -956,7 +908,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 				do
 				{
 					nBufIdx = _FindShadowBuffer(pRenderLights[i].pLight, nMeshIdx);
-					if (nBufIdx > -1 && (pRenderLights[i].pLight->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
+					if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS && (pRenderLights[i].pLight->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
 					{
 						nPasses++;
 						pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -1041,6 +993,7 @@ void fshadow_EndShadowRender()
 		{
 			FDX8_pDev->SetTextureStageState(i, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
 			FDX8_pDev->SetTextureStageState(i, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( i, D3DTTFF_DISABLE );	// Set by fshadow_SetupShadowPass.
 		}
 	#endif
 }
@@ -1080,6 +1033,17 @@ BOOL fshadow_SetupShadowPass(u32 nPass, BOOL bWorldGeo)
 
 	ftex_SetTexAddress((nEnd-nStart), FALSE, FALSE);
 	ftex_SetTexAddress((nEnd-nStart)+1, FALSE, FALSE);
+
+#if !FANG_PLATFORM_XB
+	// The shadow vertex shaders (fdx8VShadows*.nvv) put the distance along the light into the w coordinate
+	// of each shadow map coordinate. The Xbox divided vertex shader texture coordinates by w in every stage.
+	// PC Direct3D does that only in a stage flagged projected, so without the flag the lookups missed the
+	// map and no shadow was drawn. The texkill stages after the map stages hold w = 1 and stay unflagged.
+	for (i=0; i<4; i++)
+	{
+		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( i, (i < nEnd-nStart) ? (D3DTTFF_COUNT4 | D3DTTFF_PROJECTED) : D3DTTFF_DISABLE );
+	}
+#endif
 
 	for (i=nStart; i<nEnd; i++)
 	{
@@ -1384,7 +1348,6 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 	case FDX8VID_EVENT_WINDOW_DESTROYED:
 		_bWindowCreated = FALSE;
 
-		fshadow_DeleteShadowBuffers();
 		fworld_UnregisterWorldCallbackFunction( FShadow_WorldCallbackFunc );
 		break;
 

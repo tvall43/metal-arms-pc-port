@@ -29,6 +29,7 @@
 #include "fmovie2.h"
 #include "fmesh.h"
 #include "fclib.h"
+#include "faudio.h"
 
 #include "floop.h"
 #include "fres.h"
@@ -42,6 +43,9 @@
 #endif
 
 #include <tchar.h>
+#if defined(__APPLE__)
+	#include <unistd.h>
+#endif
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -72,6 +76,10 @@ BOOL FDX8Vid_bDestAlpha = FALSE;	//R133: TRUE if the back buffer really has alph
 //////////////////////////////////////////////////////////////////////////////////////
 
 #define WM_MOUSEWHEEL							0x020A		// Not sure why this symbol isn't defined when I compile
+
+#ifndef WM_GETDPISCALEDSIZE
+#define WM_GETDPISCALEDSIZE						0x02E4		// The headers define it only for a newer Windows than the build targets
+#endif
 
 #define _MAX_WINDOW_CREATION_CALLBACK_FCNS		20
 #define _MAX_VIDMODES							500
@@ -126,6 +134,10 @@ struct _AdapterInfo_t
 	_VidModeInfo_t *pVidModeArray;
 
 	u32 nD3DAdapterIndex;
+
+	// The desktop size when the adapter was enumerated. fvid_CreateWindow falls back to it.
+	u32 nDesktopWidth;
+	u32 nDesktopHeight;
 };
 
 
@@ -187,6 +199,7 @@ static BOOL _bMouseLastPosValid;
 static POINT _oMouseLastPos;
 static HWND _hWnd;
 static BOOL _bWeCreatedTheWindow;
+static BOOL _bBorderlessWindow;
 static DWORD _nWindowStyle;
 static RECT _WindowRect;
 static RECT _ClientRect;
@@ -199,8 +212,6 @@ static D3DGAMMARAMP _GammaRamp;
 
 // Window operation:
 static volatile BOOL _bReady;
-static volatile BOOL _bDeviceLost;
-static volatile BOOL _bResetFailed;
 static volatile BOOL _bUserClickedClose;
 static volatile BOOL _bMinimized;	// Windowed mode: TRUE indicates the window is currently minimized (always FALSE for fullscreen)
 static volatile BOOL _bHaveFocus;
@@ -271,7 +282,7 @@ static const _D3DDepthFmtInfo_t *_FindDepthFmtInfo( D3DFORMAT nFormat );
 static BOOL _CheckDepthStencilFormat( UINT nD3DAdapterIndex, D3DDEVTYPE DevType, D3DFORMAT nColorFormat, D3DFORMAT nDepthStencilFormat );
 static D3DMULTISAMPLE_TYPE _GetMultiSampleType( const _AdapterInfo_t *pAdapterInfo, const _VidModeInfo_t *pVidModeInfo, f32 *pfUnitFSAA );
 static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *pCaps );
-static BOOL _SwapBuffers( void );
+static void _SwapBuffers( void );
 static BOOL _CreateWindow( void );
 static void _DestroyWindow( void );
 static s32  _FindWindowCallbackFunction( FDX8VidWindowCallback_t *pFcnWindowCallback );
@@ -285,6 +296,7 @@ static BOOL _CallWindowCallbackFunctions( FDX8VidEvent_e nEvent );
 	static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM nWParam, LPARAM nLParam );
 	static LRESULT CALLBACK _UnSubclassD3DsWndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam );
 	static WNDPROC _D3DSubclassedWndProc=NULL;
+	static void _RestoreLostDevice( void );
 #endif
 
 
@@ -555,14 +567,17 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo )
 	for( i=0; i<_nAdapterArrayCount; i++ ) 
 	{
 		pCurAdapterInfo = &_pAdapterArray[i];
-		//R66: "Default" is this port's own sentinel -- main_win.cpp:984 sets
-		//it, and VidMode.cpp can carry a stale name out of the ini -- so it means
-		//"first enumerated adapter", not a name that has to match. Matching it
-		//with strcmp printed an alarming "(1 enumerated)" warning on every
-		//native Windows run while the real failure was CreateDevice below.
+		//R66: "Default" is this port's own sentinel -- main_win.cpp sets it, and
+		//VidMode.cpp can carry a stale name out of the ini -- so it is not a name
+		//that has to match. The ordinal is then the D3D adapter number, where 0
+		//is the main display of Windows.
 		if( pWinInfo->VidDev.szName[0] == 0 || !strcmp( pWinInfo->VidDev.szName, "Default" ) )
 		{
-			break;
+			if( pCurAdapterInfo->nD3DAdapterIndex == pWinInfo->VidDev.nOrdinal )
+			{
+				break;
+			}
+			continue;
 		}
 
 		if( !strcmp( pCurAdapterInfo->VidDev.szName, pWinInfo->VidDev.szName ) ) 
@@ -586,12 +601,12 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo )
 		// if there is one: with no adapters enumerated _pAdapterArray is NULL and
 		// &_pAdapterArray[0] is NULL, which was then dereferenced a few lines
 		// below. Report it instead of faulting.
-		DEVPRINTF( "fvid_CreateWindow(): adapter '%s' not found (%u enumerated).\n",
-			pWinInfo->VidDev.szName, (unsigned)_nAdapterArrayCount );
 		if( _nAdapterArrayCount == 0 || _pAdapterArray == NULL ) {
 			DEVPRINTF( "fvid_CreateWindow(): no D3D adapters available at all.\n" );
 			return FALSE;
 		}
+		DEVPRINTF( "fvid_CreateWindow(): display %u ('%s') not found (%u enumerated); using the main display instead.\n",
+			(unsigned)pWinInfo->VidDev.nOrdinal, pWinInfo->VidDev.szName, (unsigned)_nAdapterArrayCount );
 		pCurAdapterInfo = &_pAdapterArray[0];
 	}
 
@@ -624,43 +639,64 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo )
 	// 320x200 16-bit, a paletted mode the renderer's cube map cannot use, which
 	// then faults.
 	const BOOL bWantWindowed = ( pWinInfo->VidMode.nFlags & FVID_MODEFLAG_WINDOWED ) != 0;
+
+	// A size that the display cannot show falls back to the desktop size,
+	// which fvid_Enumerate always lists.
 	BOOL bHaveResolutionMatch = FALSE;
-	for( u32 nPass = 0; nPass < 2 && !bHaveResolutionMatch; nPass++ )
+	u32 nWantWidth = pWinInfo->VidMode.nPixelsAcross;
+	u32 nWantHeight = pWinInfo->VidMode.nPixelsDown;
+	for( u32 nTry = 0; nTry < 2 && !bHaveResolutionMatch; nTry++ )
 	{
-		const BOOL bEnforceFlags = ( nPass == 0 );
-		u32 nBestColour = 0;
-		for( i=0; i<pCurAdapterInfo->nVidModeCount; i++ ) 
+		if( nTry == 1 )
 		{
-			const FVidMode_t *pM = &pCurAdapterInfo->pVidModeArray[i].VidMode;
+			if( pCurAdapterInfo->nDesktopWidth == 0 || pCurAdapterInfo->nDesktopHeight == 0 ) break;
+			nWantWidth = pCurAdapterInfo->nDesktopWidth;
+			nWantHeight = pCurAdapterInfo->nDesktopHeight;
+		}
+		for( u32 nPass = 0; nPass < 2 && !bHaveResolutionMatch; nPass++ )
+		{
+			const BOOL bEnforceFlags = ( nPass == 0 );
+			u32 nBestColour = 0;
+			for( i=0; i<pCurAdapterInfo->nVidModeCount; i++ ) 
+			{
+				const FVidMode_t *pM = &pCurAdapterInfo->pVidModeArray[i].VidMode;
 
-			if( pM->nPixelsAcross != pWinInfo->VidMode.nPixelsAcross ) continue;
-			if( pM->nPixelsDown  != pWinInfo->VidMode.nPixelsDown )  continue;
-			if( bEnforceFlags && ( ( pM->nFlags & FVID_MODEFLAG_WINDOWED ) != 0 ) != bWantWindowed ) continue;
+				if( pM->nPixelsAcross != nWantWidth ) continue;
+				if( pM->nPixelsDown  != nWantHeight )  continue;
+				if( bEnforceFlags && ( ( pM->nFlags & FVID_MODEFLAG_WINDOWED ) != 0 ) != bWantWindowed ) continue;
 
-			if( pM->nColorBits == pWinInfo->VidMode.nColorBits ) {
-				// Exact colour depth match. Keep scanning: the same
-				// resolution/colour is enumerated once per depth format, and
-				// D16 is first in the Xbox table. On PC D16 z-fights the
-				// close door geometry, so take the deepest/stencil-richest
-				// exact-colour entry instead of breaking on the first hit.
-				nBestColour = pWinInfo->VidMode.nColorBits;
-				if( !bHaveResolutionMatch ||
-					pCurVidModeInfo->VidMode.nColorBits != pWinInfo->VidMode.nColorBits ||
-					pM->nDepthBits > pCurVidModeInfo->VidMode.nDepthBits ||
-					( pM->nDepthBits == pCurVidModeInfo->VidMode.nDepthBits &&
-					  pM->nStencilBits > pCurVidModeInfo->VidMode.nStencilBits ) ) {
+				if( pM->nColorBits == pWinInfo->VidMode.nColorBits ) {
+					// Exact colour depth match. Keep scanning: the same
+					// resolution/colour is enumerated once per depth format, and
+					// D16 is first in the Xbox table. On PC D16 z-fights the
+					// close door geometry, so take the deepest/stencil-richest
+					// exact-colour entry instead of breaking on the first hit.
+					nBestColour = pWinInfo->VidMode.nColorBits;
+					if( !bHaveResolutionMatch ||
+						pCurVidModeInfo->VidMode.nColorBits != pWinInfo->VidMode.nColorBits ||
+						pM->nDepthBits > pCurVidModeInfo->VidMode.nDepthBits ||
+						( pM->nDepthBits == pCurVidModeInfo->VidMode.nDepthBits &&
+						  pM->nStencilBits > pCurVidModeInfo->VidMode.nStencilBits ) ) {
+						pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[i];
+						bHaveResolutionMatch = TRUE;
+					}
+					continue;
+				}
+
+				if( !bHaveResolutionMatch || pM->nColorBits > nBestColour ) {
+					nBestColour = pM->nColorBits;
 					pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[i];
 					bHaveResolutionMatch = TRUE;
 				}
-				continue;
-			}
-
-			if( !bHaveResolutionMatch || pM->nColorBits > nBestColour ) {
-				nBestColour = pM->nColorBits;
-				pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[i];
-				bHaveResolutionMatch = TRUE;
 			}
 		}
+	}
+	if( bHaveResolutionMatch &&
+		( nWantWidth != pWinInfo->VidMode.nPixelsAcross || nWantHeight != pWinInfo->VidMode.nPixelsDown ) )
+	{
+		DEVPRINTF( "fvid_CreateWindow(): the display cannot show %ux%u; using the desktop size %ux%u instead.\n",
+			(unsigned)pWinInfo->VidMode.nPixelsAcross, (unsigned)pWinInfo->VidMode.nPixelsDown,
+			(unsigned)nWantWidth, (unsigned)nWantHeight );
 	}
 	if( bHaveResolutionMatch &&
 		( ( pCurVidModeInfo->VidMode.nFlags & FVID_MODEFLAG_WINDOWED ) != 0 ) != bWantWindowed )
@@ -817,9 +853,9 @@ BOOL fvid_Begin( void )
 
 	FDX8_pDev->BeginScene();
 
-	// If the graphics window is minimized or if the device is lost,
-	// there's no need to have the game render anything...
-	return !(_bMinimized || _bDeviceLost);
+	// If the graphics window is minimized, there's no need to have the game
+	// render anything...
+	return !_bMinimized;
 }
 
 
@@ -899,7 +935,8 @@ BOOL fvid_Swap( void )
 	if( _bBeginEndCalled ) 
 	{
 		_bBeginEndCalled = FALSE;
-		return _SwapBuffers();
+		_SwapBuffers();
+		return TRUE;
 	} 
 	else 
 	{
@@ -1580,27 +1617,8 @@ void fdx8vid_RestoreWindow( void )
 	Placement.showCmd = SW_RESTORE;
 	SetWindowPlacement( _hWnd, &Placement );
 
-	while( _bDeviceLost ) 
-	{
-		if( !_SwapBuffers() ) 
-		{
-			break;
-		}
-	}
-
 	SetForegroundWindow( _hWnd );
 #endif
-}
-
-
-//
-//
-//
-BOOL fdx8vid_IsDeviceLost( void ) 
-{
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-	return _bDeviceLost;
 }
 
 
@@ -1771,6 +1789,8 @@ static void _Enumerate( void )
 		pAdapterInfo = &_pAdapterArray[_nAdapterArrayCount];
 
 		pAdapterInfo->nD3DAdapterIndex = nD3DAdapterIndex;
+		pAdapterInfo->nDesktopWidth = 0;
+		pAdapterInfo->nDesktopHeight = 0;
 		pAdapterInfo->VidDev.nFlags = 0;
 		pAdapterInfo->VidDev.nOrdinal = 0;
 		pAdapterInfo->VidDev.nRenderer = (u8)_nRenderer;
@@ -1787,6 +1807,10 @@ static void _Enumerate( void )
 			// Trouble obtaining the current display mode. Skip this adapter...
 			continue;
 		}
+		pAdapterInfo->nDesktopWidth = OrigDisplayMode.Width;
+		pAdapterInfo->nDesktopHeight = OrigDisplayMode.Height;
+		DEVPRINTF( "fvid: adapter %u desktop %ux%u.\n", (unsigned)nD3DAdapterIndex,
+			(unsigned)OrigDisplayMode.Width, (unsigned)OrigDisplayMode.Height );
 #else
 		fang_MemZero( &OrigDisplayMode, sizeof(OrigDisplayMode) );
 		nValidWindowResCount = 0;
@@ -1865,7 +1889,8 @@ static void _Enumerate( void )
 			else 
 			{
 				FASSERT( !FANG_PLATFORM_XB );
-				nD3DMaxModes = nValidWindowResCount;
+				// One more windowed entry than the table: the desktop size, which the table never has.
+				nD3DMaxModes = nValidWindowResCount + 1;
 			}
 
 			for( nD3DModeIndex=0; nD3DModeIndex<nD3DMaxModes; nD3DModeIndex++ ) 
@@ -1891,6 +1916,14 @@ static void _Enumerate( void )
 				else 
 				{
 					FASSERT( !FANG_PLATFORM_XB );
+
+					if( nD3DModeIndex == nValidWindowResCount )
+					{
+						DisplayMode.Width  = OrigDisplayMode.Width;
+						DisplayMode.Height = OrigDisplayMode.Height;
+						DisplayMode.Format = OrigDisplayMode.Format;
+						DisplayMode.RefreshRate = 1;	// Note: we cheat and use RefreshRate as bWindowed
+					}
 
 					j = 0;
 					for( i=0; i<nWindowResTableCount; i++ ) 
@@ -2394,65 +2427,117 @@ static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *
 // occurred. If a catastrophic error is reported, the game has
 // no choice but to shut down without any further graphics
 // processing.
-static BOOL _SwapBuffers( void ) 
+#if FANG_PLATFORM_WIN
+
+// A display that wakes up, or whose cable goes back in, is there again
+// within about 5 seconds. After twice that time the player must learn why
+// the window is black. (Ported from the fork's fix/102-lost-device.)
+#define _LOST_DISPLAY_MSECS		10000
+
+// The device is lost when its display goes away. Waits for the display with
+// the sound stopped, then resets the device. The textures and meshes live in
+// this device, so the game cannot move to another display without a new load.
+static void _RestoreLostDevice( void )
+{
+	const FAudio_PauseLevel_e nStreamPauseLevel = CFAudioStream::SetGlobalPauseLevel( FAUDIO_PAUSE_LEVEL_5 );
+	const FAudio_PauseLevel_e nEmitterPauseLevel = CFAudioEmitter::SetGlobalPauseLevel( FAUDIO_PAUSE_LEVEL_5 );
+	const BOOL bMoviePlays = ( fmovie2_GetStatus() == FMOVIE2_STATUS_PLAYING );
+	DWORD nWaitStart = GetTickCount();
+
+	DEVPRINTF( "fvid: the device is lost, waiting for the display.\n" );
+
+	if( bMoviePlays )
+	{
+		fmovie2_Pause( TRUE );
+	}
+
+	// Notify modules that we're about to reset the device...
+	_CallWindowCallbackFunctions( FDX8VID_EVENT_PRE_RESET );
+
+	// Destroy our depth/stencil and back buffers...
+	FDX8_SAFE_RELEASE( FDX8_pSurfDepthStencil );
+	FDX8_SAFE_RELEASE( FDX8_pSurfBack );
+
+	// After a Reset() that fails, d3d8.dll can crash in any call but
+	// TestCooperativeLevel(), Reset() and Release(). _WndProc() calls the
+	// device only while _bReady is set.
+	_bReady = FALSE;
+	fdx8vid_bResetting = TRUE;
+
+	while( FDX8_pDev->TestCooperativeLevel() == D3DERR_DEVICELOST || FAILED( FDX8_pDev->Reset( &_PresentationParms ) ) )
+	{
+		faudio_Work();
+
+		MSG Msg;
+		while( PeekMessage( &Msg, _hWnd, 0, 0, PM_REMOVE ) )
+		{
+			DispatchMessage( &Msg );
+		}
+
+		if( !_bUserClickedClose && GetTickCount() - nWaitStart > _LOST_DISPLAY_MSECS )
+		{
+			DEVPRINTF( "fvid: the display did not come back, asking the player.\n" );
+			if( MessageBoxA( NULL, "The display of the game is gone, so the game cannot draw.\n\n"
+								   "Turn the display on or connect it again, then select Retry.\n"
+								   "Cancel ends the game. Progress after the last save is lost.",
+								   "Metal Arms", MB_RETRYCANCEL | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST ) != IDRETRY )
+			{
+				_bUserClickedClose = TRUE;
+			}
+			nWaitStart = GetTickCount();
+		}
+
+		if( _bUserClickedClose )
+		{
+			// The normal exit unloads the level with calls to the device, so
+			// the process ends here. No save is open, because the game thread
+			// writes saves and it is in this function.
+			DEVPRINTF( "fvid: exit without a display.\n" );
+			SystemParametersInfo( SPI_SETSCREENSAVEACTIVE, TRUE, 0, 0 );
+			_exit( 1 );
+		}
+
+		Sleep( 50 );
+	}
+
+	fdx8vid_bResetting = FALSE;
+	_bReady = TRUE;
+
+	// Recreate our depth/stencil and back buffers...
+	FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &FDX8_pSurfBack );
+	FDX8_pDev->GetDepthStencilSurface( &FDX8_pSurfDepthStencil );
+
+	if( _hCursor ) 
+	{
+		fdx8vid_SetCursor( _hCursor );
+	}
+
+	// Notify modules that we're done resetting...
+	fdx8_InitD3DState();
+	_CallWindowCallbackFunctions( FDX8VID_EVENT_POST_RESET );
+
+	if( bMoviePlays )
+	{
+		fmovie2_Pause( FALSE );
+	}
+	CFAudioStream::SetGlobalPauseLevel( nStreamPauseLevel );
+	CFAudioEmitter::SetGlobalPauseLevel( nEmitterPauseLevel );
+
+	DEVPRINTF( "fvid: the device draws again.\n" );
+}
+
+#endif
+
+
+//
+//
+//
+static void _SwapBuffers( void ) 
 {
 #if FANG_PLATFORM_WIN
+	if( FDX8_pDev->Present( NULL, NULL, NULL, NULL ) == D3DERR_DEVICELOST )
 	{
-		HRESULT _hrPresent = FDX8_pDev->Present( NULL, NULL, NULL, NULL );
-
-		if( _hrPresent == D3DERR_DEVICELOST )
-		{
-		// Device lost...
-
-		_bDeviceLost = TRUE;
-
-		if( FDX8_pDev->TestCooperativeLevel() == D3DERR_DEVICENOTRESET ) 
-		{
-			// DX8 says it's ok to reset the device now...
-
-			// Notify modules that we're about to reset the device...
-			_CallWindowCallbackFunctions( FDX8VID_EVENT_PRE_RESET );
-
-			// Destroy our depth/stencil and back buffers...
-			FDX8_SAFE_RELEASE( FDX8_pSurfDepthStencil );
-			FDX8_SAFE_RELEASE( FDX8_pSurfBack );
-
-			if( FAILED( FDX8_pDev->Reset( &_PresentationParms ) ) ) 
-			{
-				// Catastrophic failure. We have no choice but to
-				// shut down the video window and report back a failure
-				// to the game.
-				//
-				// At this point, the only D3D operations that the engine
-				// can use is ->Release(). We set fdx8vid_bResetting
-				// to indicate this.
-
-				_bResetFailed = TRUE;
-				_bDeviceLost = FALSE;
-
-				fdx8vid_bResetting = TRUE;
-				fvid_DestroyWindow();
-				fdx8vid_bResetting = FALSE;
-
-				return FALSE;
-			}
-
-			// Recreate our depth/stencil and back buffers...
-			FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &FDX8_pSurfBack );
-			FDX8_pDev->GetDepthStencilSurface( &FDX8_pSurfDepthStencil );
-
-			if( _hCursor ) 
-			{
-				fdx8vid_SetCursor( _hCursor );
-			}
-
-			// Notify modules that we're done resetting...
-			fdx8_InitD3DState();
-			_CallWindowCallbackFunctions( FDX8VID_EVENT_POST_RESET );
-
-			_bDeviceLost = FALSE;
-		}
-		}
+		_RestoreLostDevice();
 	}
 #else
 /*
@@ -2470,8 +2555,6 @@ static BOOL _SwapBuffers( void )
 #endif
 
 	FVid_nSwapCounter++;
-
-	return TRUE;
 }
 
 
@@ -2514,8 +2597,6 @@ static BOOL _CreateWindow( void )
 	_bMinimized = FALSE;
 	_bUserClickedClose = FALSE;
 	_bReady = FALSE;
-	_bResetFailed = FALSE;
-	_bDeviceLost = FALSE;
 	_bHaveFocus = FALSE;
 	_bLeftMouseButton = FALSE;
 	_bRightMouseButton = FALSE;
@@ -2546,6 +2627,28 @@ static BOOL _CreateWindow( void )
 	DWORD nWindowStyle;
 	RECT Rect;
 
+	// On Windows a picture with the desktop size fills the screen in a window with no frame. A smaller picture
+	// gets a window with a title bar in the centre of the work area, so that the user can move it. The port
+	// never changes the display mode. On macOS the SDL3 window has no frame, so the mode flag decides as before.
+	// _WndProc reads the same value, so that only a window with no frame refuses to be moved.
+	_bBorderlessWindow = !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED );
+#if !defined(__APPLE__)
+	MONITORINFO Monitor;
+	Monitor.cbSize = sizeof( Monitor );
+	if( !GetMonitorInfo( FDX8_pD3D->GetAdapterMonitor( _CurAdapterInfo.nD3DAdapterIndex ), &Monitor ) )
+	{
+		DEVPRINTF( "fvid: adapter %u has no monitor.\n", (unsigned)_CurAdapterInfo.nD3DAdapterIndex );
+		return FALSE;
+	}
+	const RECT &Screen = Monitor.rcMonitor;
+	const RECT &WorkArea = Monitor.rcWork;
+	_bBorderlessWindow = ( FVid_Mode.nPixelsAcross >= Screen.right - Screen.left &&
+						   FVid_Mode.nPixelsDown >= Screen.bottom - Screen.top );
+#else
+	const RECT Screen = { 0, 0, GetSystemMetrics( SM_CXSCREEN ), GetSystemMetrics( SM_CYSCREEN ) };
+#endif
+	const BOOL bBorderless = _bBorderlessWindow;
+
 	_hWnd = FVid_Win.hWnd;
 
 	if( _hWnd == NULL ) 
@@ -2556,12 +2659,13 @@ static BOOL _CreateWindow( void )
 
 		_RegisterWindowsClass();
 
-		if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
+		// A window with a title bar (a windowed mode smaller than the
+		// desktop) is movable: dragging the border and the maximize button.
+		// The backbuffer keeps the configured render size and D3D8's
+		// windowed Present stretches it to the client area, so this does not
+		// change game resolution.
+		if( !bBorderless ) 
 		{
-			// Windowed mode is a real desktop window: allow dragging the
-			// border and the maximize button. The backbuffer keeps the
-			// configured render size and D3D8's windowed Present stretches it
-			// to the client area, so this does not change game resolution.
 			nWindowStyle = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
 		} 
 		else 
@@ -2572,14 +2676,41 @@ static BOOL _CreateWindow( void )
 		SetRect( &Rect, 0, 0, FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
 		AdjustWindowRect( &Rect, nWindowStyle, FALSE );
 
+		int nWindowX = CW_USEDEFAULT;
+		int nWindowY = CW_USEDEFAULT;
+#if !defined(__APPLE__)
+		nWindowX = WorkArea.left;
+		nWindowY = WorkArea.top;
+#endif
+
 #ifdef _UNICODE
 		static TCHAR wszTitle[MAX_PATH];
 		MultiByteToWideChar( CP_THREAD_ACP, MB_PRECOMPOSED, FVid_Win.szWindowTitle, strlen( FVid_Win.szWindowTitle ), wszTitle, sizeof( wszTitle ) );
-		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, wszTitle, nWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
+		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, wszTitle, nWindowStyle, nWindowX, nWindowY,
 							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
 #else
-		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, FVid_Win.szWindowTitle, nWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
+		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, FVid_Win.szWindowTitle, nWindowStyle, nWindowX, nWindowY,
 							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
+#endif
+
+#if !defined(__APPLE__)
+		if( !bBorderless )
+		{
+			// AdjustWindowRect counts in the title bar of the main display. Another display can have another
+			// scaling, so the frame is measured on the window itself.
+			RECT Client;
+			GetWindowRect( _hWnd, &Rect );
+			GetClientRect( _hWnd, &Client );
+			const int nWindowWidth = ( Rect.right - Rect.left ) - Client.right + FVid_Mode.nPixelsAcross;
+			const int nWindowHeight = ( Rect.bottom - Rect.top ) - Client.bottom + FVid_Mode.nPixelsDown;
+			nWindowX += FMATH_MAX( 0, ( ( WorkArea.right - WorkArea.left ) - nWindowWidth ) / 2 );
+			nWindowY += FMATH_MAX( 0, ( ( WorkArea.bottom - WorkArea.top ) - nWindowHeight ) / 2 );
+			SetWindowPos( _hWnd, NULL, nWindowX, nWindowY, nWindowWidth, nWindowHeight, SWP_NOZORDER );
+			DEVPRINTF( "fvid: window with a title bar at %d,%d sized %dx%d (picture %ux%u, work area %dx%d).\n",
+				nWindowX, nWindowY, nWindowWidth, nWindowHeight,
+				(unsigned)FVid_Mode.nPixelsAcross, (unsigned)FVid_Mode.nPixelsDown,
+				(int)( WorkArea.right - WorkArea.left ), (int)( WorkArea.bottom - WorkArea.top ) );
+		}
 #endif
 	} 
 	else 
@@ -2606,20 +2737,14 @@ static BOOL _CreateWindow( void )
 		}
 	}
 
-	// Fullscreen: pin the window to the desktop origin and size it to the
-	// desktop. Nothing in this port ever calls ChangeDisplaySettings (Wine
-	// keeps the host resolution), and CreateWindow's CW_USEDEFAULT let the
-	// window manager park the 800x600 window wherever it liked -- on Wine,
-	// the top-right corner. The device presents windowed (Windowed=TRUE
-	// below), so this window is the screen and the 800x600 backbuffer is
-	// stretched across it.
-	if( !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) )
+	// The window with no frame covers the display of the adapter. The device presents windowed (Windowed=TRUE
+	// below), so this window is the screen.
+	if( bBorderless )
 	{
-		SetWindowPos( _hWnd, HWND_TOP, 0, 0,
-			GetSystemMetrics( SM_CXSCREEN ), GetSystemMetrics( SM_CYSCREEN ),
-			SWP_SHOWWINDOW );
-		DEVPRINTF( "fvid: fullscreen window pinned to 0,0 sized %dx%d (backbuffer %ux%u, windowed present).\n",
-			GetSystemMetrics( SM_CXSCREEN ), GetSystemMetrics( SM_CYSCREEN ),
+		SetWindowPos( _hWnd, HWND_TOP, Screen.left, Screen.top,
+			Screen.right - Screen.left, Screen.bottom - Screen.top, SWP_SHOWWINDOW );
+		DEVPRINTF( "fvid: window with no frame pinned to %d,%d sized %dx%d (backbuffer %ux%u, windowed present).\n",
+			(int)Screen.left, (int)Screen.top, (int)( Screen.right - Screen.left ), (int)( Screen.bottom - Screen.top ),
 			(unsigned)FVid_Mode.nPixelsAcross, (unsigned)FVid_Mode.nPixelsDown );
 	}
 
@@ -3167,7 +3292,7 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 	{
 	case WM_PAINT:
 		// Handle paint messages when the app is not ready...
-		if( FDX8_pDev && !_bReady && !_bResetFailed ) 
+		if( FDX8_pDev && !_bReady && !fdx8vid_bResetting ) 
 		{
 			if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
 			{
@@ -3235,6 +3360,37 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 			}
 		}
 		break;
+
+#if !defined(__APPLE__)
+	// A display with another scaling gives the window a title bar of another size. These two keep the picture at
+	// its size in pixels when the user moves the window there.
+	case WM_GETDPISCALEDSIZE:
+		if( !_bBorderlessWindow )
+		{
+			typedef BOOL ( WINAPI *_AdjustForDpi_t )( LPRECT, DWORD, BOOL, DWORD, UINT );
+			const _AdjustForDpi_t pAdjustForDpi =
+				(_AdjustForDpi_t)(void *)GetProcAddress( GetModuleHandleA( "user32.dll" ), "AdjustWindowRectExForDpi" );
+			RECT Rect = { 0, 0, FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown };
+			if( pAdjustForDpi && pAdjustForDpi( &Rect, GetWindowLong( hWnd, GWL_STYLE ), FALSE, 0, (UINT)wParam ) )
+			{
+				SIZE *pSize = (SIZE *)lParam;
+				pSize->cx = Rect.right - Rect.left;
+				pSize->cy = Rect.bottom - Rect.top;
+				return TRUE;
+			}
+		}
+		break;
+
+	case WM_DPICHANGED:
+		if( !_bBorderlessWindow )
+		{
+			const RECT *pRect = (const RECT *)lParam;
+			SetWindowPos( hWnd, NULL, pRect->left, pRect->top, pRect->right - pRect->left, pRect->bottom - pRect->top,
+				SWP_NOZORDER | SWP_NOACTIVATE );
+			return 0;
+		}
+		break;
+#endif
 
 	case WM_SETCURSOR:
 		// Turn off Windows cursor in fullscreen mode...
@@ -3428,7 +3584,7 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 
 	case WM_NCHITTEST:
 		// Prevent the user from selecting the menu in fullscreen mode...
-		if( !(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED) ) 
+		if( _bBorderlessWindow ) 
 		{
 			return HTCLIENT;
 		}
@@ -3485,7 +3641,7 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 		case SC_SIZE:
 		case SC_MAXIMIZE:
 		case SC_MONITORPOWER:
-			if( !(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED) ) 
+			if( _bBorderlessWindow ) 
 			{
 				return 1;
 			}

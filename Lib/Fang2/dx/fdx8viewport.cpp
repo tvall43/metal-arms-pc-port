@@ -35,6 +35,7 @@
 
 
 FViewport_t *FViewport_pDefaultOrtho;
+FViewport_t *FViewport_pFullScreenOrtho;
 
 
 
@@ -594,6 +595,20 @@ static void _InitViewport( FViewport_t *pViewport, FViewportType_e nType, f32 fH
 	//FASSERT( (nScreenTopY + nHeight) <= (pTexDef ? pTexDef->TexInfo.nTexelsDown : FVid_Mode.nPixelsDown) );
 	FASSERT( pTexDef==NULL || (pTexDef->TexInfo.nFlags & FTEX_FLAG_RENDERTARGET) );
 
+	// The game gives a camera its horizontal field of view, and the vertical one follows the aspect ratio. On a screen
+	// wider than 4:3 that cuts off the top and bottom of the Xbox view. So a full-screen perspective view wider than
+	// 4:3 keeps the vertical field of view of a 4:3 screen and gets a wider horizontal one. Split-screen views, render
+	// targets and views with a vertical field of view of their own do not change. CWeaponScope starts its zoom from
+	// the field of view of the camera, not from this viewport, so that it does not widen the view a second time.
+	if( nType == FVIEWPORT_TYPE_PERSPECTIVE && fHalfFOVY == 0.0f && pTexDef == NULL &&
+		nScreenLeftX == 0 && nScreenTopY == 0 && nWidth == FVid_Mode.nPixelsAcross && nHeight == FVid_Mode.nPixelsDown &&
+		( nWidth * 3 ) > ( nHeight * 4 ) ) {
+		f32 fSin, fCos;
+		fmath_SinCos( fHalfFOVX, &fSin, &fCos );
+		const f32 fTanHalfFOVY = ( fSin / fCos ) * 0.75f;
+		fHalfFOVX = fmath_Atan( fTanHalfFOVY * (f32)nWidth / (f32)nHeight, 1.0f );
+	}
+
 	pViewport->nType = nType;
 	pViewport->pTexDef = pTexDef;
 
@@ -1001,6 +1016,11 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 								0, 0, 
 								FViewport_pDefaultOrtho->nWidth, FViewport_pDefaultOrtho->nHeight, 
 								NULL );
+
+		FViewport_pFullScreenOrtho = fviewport_Create();
+		FASSERT( FViewport_pFullScreenOrtho );
+		FViewport_pFullScreenOrtho->pUserData = NULL;
+		fviewport_InitOrtho2D( FViewport_pFullScreenOrtho, 0.1f, 2.f );
 
 		_pDefaultViewport = fviewport_Create();
 		FASSERT( _pDefaultViewport );
