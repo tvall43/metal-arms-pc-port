@@ -932,7 +932,7 @@ void CVehicleLoader::ClassHierarchyWork( void ) {
 void CVehicleLoader::CheckpointRestore( void ) {
 	CVehicle::CheckpointRestore();
 
-	CFCheckPoint::LoadData( (u32&) m_pDriverBot );
+	CFCheckPoint::LoadPtr( m_pDriverBot );
 
 	// load the saved state of the pool of verlet objects...
 	for( u32 i=0; i<_VERLET_COUNT; i++ ) {
@@ -968,7 +968,7 @@ void CVehicleLoader::CheckpointRestorePostamble( void )
 BOOL CVehicleLoader::CheckpointSave( void ) {
 	CVehicle::CheckpointSave();
 
-	CFCheckPoint::SaveData( (u32&) m_pDriverBot );
+	CFCheckPoint::SavePtr( m_pDriverBot );
 
 	//save the state of the pool of verlet objects.
 	for( u32 i=0; i<_VERLET_COUNT; i++ ) {

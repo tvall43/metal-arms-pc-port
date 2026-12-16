@@ -393,12 +393,12 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 	{
 		if( pShapeInit->m_pShape ) 
 		{
-			pShapeInit->m_pShape = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pShape );
+			pShapeInit->m_pShape = fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pShape ) );
 		}
 
 		if( pShapeInit->m_pGameData ) 
 		{
-			pShapeInit->m_pGameData = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pGameData );
+			pShapeInit->m_pGameData = fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pGameData ) );
 		}
 
 		switch( pShapeInit->m_nShapeType ) 
@@ -408,7 +408,7 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 					CFWorldShapeSpline *pSpline = (CFWorldShapeSpline *)pShapeInit->m_pSpline;
 					if( pSpline->m_pPtArray ) 
 					{
-						pSpline->m_pPtArray = (CFVec3 *)( (u32)pFixupOffsetBase + (u32)pSpline->m_pPtArray );
+						pSpline->m_pPtArray = (CFVec3 *)fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pSpline->m_pPtArray ) );
 					}
 				}
 
@@ -419,23 +419,23 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 					CFWorldShapeMesh *pMesh = (CFWorldShapeMesh *)pShapeInit->m_pMesh;
 					if( pMesh->m_pszMeshName ) 
 					{
-						pMesh->m_pszMeshName = (cchar *)( (u32)pFixupOffsetBase + (u32)pMesh->m_pszMeshName );
+						pMesh->m_pszMeshName = (cchar *)fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pMesh->m_pszMeshName ) );
 					}
 
 					for ( j = 0; j < FWORLD_MAX_MESH_SHAPE_LIGHTMAPS; j++ )
 					{
 						if( pMesh->m_papszLightMapName[j] ) 
 						{
-							pMesh->m_papszLightMapName[j] = (cchar *)( (u32)pFixupOffsetBase + (u32)pMesh->m_papszLightMapName[j] );
+							pMesh->m_papszLightMapName[j] = (cchar *)fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pMesh->m_papszLightMapName[j] ) );
 						}
 					}
 
-					pMesh->m_paColorStreams = (ColorStream_t *)( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams );
+					pMesh->m_paColorStreams = (ColorStream_t *)fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams ) );
 					for ( j = 0; j < pMesh->m_nColorStreamCount; j++ )
 					{
 						if( pMesh->m_paColorStreams[j].paVertexColors ) 
 						{
-							pMesh->m_paColorStreams[j].paVertexColors = (void *)( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams[j].paVertexColors );
+							pMesh->m_paColorStreams[j].paVertexColors = (void *)fang_Ptr( ( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams[j].paVertexColors ) );
 						}
 					}
 				}

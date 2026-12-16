@@ -4203,7 +4203,7 @@ void CMAST_Timer::CheckPointSave( void ) {
 
 	//save off the value of the global timer
 	CFCheckPoint::SaveData( m_fTimer );
-	CFCheckPoint::SaveData( (u32&) m_pIconTimer );
+	CFCheckPoint::SavePtr( m_pIconTimer );
 
 	//now, save off the ETimer Data.
 	for(uCurETimerIdx = 0; uCurETimerIdx < NUM_MA_ETIMERS; uCurETimerIdx++) {
@@ -4217,7 +4217,7 @@ void CMAST_Timer::CheckPointRestore( void ) {
 
 	//restore the value of the global timer
 	CFCheckPoint::LoadData( m_fTimer );
-	CFCheckPoint::LoadData( (u32&) m_pIconTimer );
+	CFCheckPoint::LoadPtr( m_pIconTimer );
 
 	//now, restore the ETimer Data.
 	for(uCurETimerIdx = 0; uCurETimerIdx < NUM_MA_ETIMERS; uCurETimerIdx++) {

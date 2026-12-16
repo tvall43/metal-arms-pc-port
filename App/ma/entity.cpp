@@ -2747,8 +2747,8 @@ BOOL CEntity::CheckpointSave( void ) {
 	CFCheckPoint::SaveData( m_fAmbientVolume );
 
 	CFCheckPoint::SaveData( m_fArmorModifier );
-	CFCheckPoint::SaveData( (u32 &)m_pArmorProfile );
-	CFCheckPoint::SaveData( (u32 &)m_pDamageProfile );
+	CFCheckPoint::SavePtr( m_pArmorProfile );
+	CFCheckPoint::SavePtr( m_pDamageProfile );
 
 	CFCheckPoint::SaveData( m_fNormHealth );
 	CFCheckPoint::SaveData( m_fHealthContainerCount );
@@ -2762,9 +2762,9 @@ BOOL CEntity::CheckpointSave( void ) {
 
 	if( IsRestoreAttach() )
 	{
-		CFCheckPoint::SaveData( (u32&) m_pParentEntity );
-		CFCheckPoint::SaveData( (u32&) m_pParentMtxToWorld );
-		CFCheckPoint::SaveData( (u32&) m_pszAttachBone );
+		CFCheckPoint::SavePtr( m_pParentEntity );
+		CFCheckPoint::SavePtr( m_pParentMtxToWorld );
+		CFCheckPoint::SavePtr( m_pszAttachBone );
 		CFCheckPoint::SaveData( m_PreviousParentMtxToWorld );
 	}
 
@@ -2810,8 +2810,8 @@ void CEntity::CheckpointRestore( void ) {
 	CFCheckPoint::LoadData( m_fAmbientVolume );
 
 	CFCheckPoint::LoadData( m_fArmorModifier );
-	CFCheckPoint::LoadData( (u32 &)m_pArmorProfile );
-	CFCheckPoint::LoadData( (u32 &)m_pDamageProfile );
+	CFCheckPoint::LoadPtr( m_pArmorProfile );
+	CFCheckPoint::LoadPtr( m_pDamageProfile );
 
 	CFCheckPoint::LoadData( m_fNormHealth );
 	CFCheckPoint::LoadData( m_fHealthContainerCount );
@@ -2851,9 +2851,9 @@ void CEntity::CheckpointRestore( void ) {
 
 	if( IsRestoreAttach() )
 	{
-		CFCheckPoint::LoadData( (u32&) m_pParentEntity );
-		CFCheckPoint::LoadData( (u32&) m_pParentMtxToWorld );
-		CFCheckPoint::LoadData( (u32&) m_pszAttachBone );
+		CFCheckPoint::LoadPtr( m_pParentEntity );
+		CFCheckPoint::LoadPtr( m_pParentMtxToWorld );
+		CFCheckPoint::LoadPtr( m_pszAttachBone );
 		CFCheckPoint::LoadData( m_PreviousParentMtxToWorld );
 		if( m_pParentEntity )
 		{

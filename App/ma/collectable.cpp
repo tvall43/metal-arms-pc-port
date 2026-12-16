@@ -1821,7 +1821,7 @@ BOOL CCollectable::CheckpointSave( void ) {
 	CEntity::CheckpointSave();
 
 	// Save everything that is important since we may be re-used
-	CFCheckPoint::SaveData( (u32 &) m_pCollectableType );
+	CFCheckPoint::SavePtr( m_pCollectableType );
 	CFCheckPoint::SaveData( IsInWorld() && !IsMarkedForWorldRemove() );
 	CFCheckPoint::SaveData( m_fScale );
 	CFCheckPoint::SaveData( m_fSpawnTime );
@@ -1837,7 +1837,7 @@ void CCollectable::CheckpointRestore( void ) {
 
 	CEntity::CheckpointRestore();
 
-	CFCheckPoint::LoadData( (u32 &) m_pCollectableType );
+	CFCheckPoint::LoadPtr( m_pCollectableType );
  	CFCheckPoint::LoadData( bInWorld );
 	CFCheckPoint::LoadData( m_fScale );
 	CFCheckPoint::LoadData( m_fSpawnTime );

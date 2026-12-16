@@ -1295,7 +1295,7 @@ void CWeaponRecruiter::BotCheckpointSaved( CBot *pBot ) {
 
 	CRecruitData *pRecruitData = _pRecruitDataArray + nRecruitID;
 
-	CFCheckPoint::SaveData( (u32&)pRecruitData->m_pRecruiterBot );
+	CFCheckPoint::SavePtr( pRecruitData->m_pRecruiterBot );
 	CFCheckPoint::SaveData( pRecruitData->m_nNewRace );
 	CFCheckPoint::SaveData( pRecruitData->m_nNewTeam );
 	CFCheckPoint::SaveData( pRecruitData->m_nOrigTeam );
@@ -1336,7 +1336,7 @@ void CWeaponRecruiter::BotCheckpointRestored( CBot *pBot ) {
 
 	CRecruitData *pRecruitData = _pRecruitDataArray + nRecruitID;
 
-	CFCheckPoint::LoadData( (u32&)pRecruitData->m_pRecruiterBot );
+	CFCheckPoint::LoadPtr( pRecruitData->m_pRecruiterBot );
 	CFCheckPoint::LoadData( pRecruitData->m_nNewRace );
 	CFCheckPoint::LoadData( pRecruitData->m_nNewTeam );
 	CFCheckPoint::LoadData( pRecruitData->m_nOrigTeam );

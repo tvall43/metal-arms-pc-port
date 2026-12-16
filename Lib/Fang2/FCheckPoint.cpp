@@ -25,7 +25,9 @@
 // (push 1 / push 0x55000 sequence at VA 0x0026122B).  The leak's 1024*304 overflows
 // on WEWHchase01 (round-27): its checkpoint save drops an object, so the respawn
 // restore fails (FCheckPoint.cpp:779 FAMEM errors) and the chase never restarts.
-#define _CHECKPOINT_STREAM_SIZE		( 1024 * 340 )
+// A 64-bit build saves each pointer in 8 bytes (CFCheckPoint::SavePtr) and has larger structs, so it gets
+// twice the room.
+#define _CHECKPOINT_STREAM_SIZE		( 1024 * 340 * ( sizeof( void * ) / 4 ) )
 #define _CHECKPOINT_MEM_BUFFER_SIZE	( 1024 )	// size of buffer to hold pending reads/writes to storage
 #define _STREAM_ALIGNMENT_BYTES		( 32 )		// alignment boundry requirement of CFMemAccessor
 #define _MAX_WRITE_RETRY			( 8 )		// number of time to try to write to storage before failing

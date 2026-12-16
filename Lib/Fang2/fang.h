@@ -329,6 +329,63 @@
 #include "fangtypes.h"
 #include "fangmacros.h"
 
+// The engine keeps pointers in u32 and s32 values (handles, script cells, pointer fields of
+// loaded files). fang_Ptr() turns such a value back into a pointer, and every cast from a
+// 32-bit integer to a pointer goes through it.
+// In the 64-bit builds all engine memory, the program image and the stacks lie between
+// 4 GB and 8 GB (see compat/macos/ma_window.cpp), so a pointer is 0x100000000 plus its low
+// 32 bits, and the value 0 stays the null pointer.
+#if defined(__LP64__)
+	#define FANG_PTR_WINDOW_BASE	0x100000000ull
+	static inline void *fang_Ptr( u32 nLowBits ) { return nLowBits ? (void *)( FANG_PTR_WINDOW_BASE | nLowBits ) : (void *)0; }
+#else
+	#define fang_Ptr( nValue )		( (void *)(nValue) )
+#endif
+
+// FPTR32( Type ) declares a pointer field that is 4 bytes wide in every build. The structures
+// that the game reads from its disc data hold such fields, and their size and member offsets
+// must be the same as in the 32-bit build. In the 64-bit build the field holds the low 32 bits
+// of the address and behaves as a Type pointer in expressions. A cast of the field to u32
+// gives the stored value, which is a file offset before the loader has fixed the field up.
+// An address outside the 4 GB window, such as a Direct3D object, is stored as a table number
+// at or above FANG_PTR32_OUTSIDE (see ma_window_OutsideHandle).
+#if defined(__LP64__) && defined(__cplusplus)
+	#define FANG_PTR32_OUTSIDE		0xF0000000u
+
+	static inline u32 fang_Ptr32Pack( const void *pTarget ) {
+		unsigned long long nAddress = (unsigned long long)pTarget;
+		if( !nAddress || ( ( nAddress >> 32 ) == 1 && (u32)nAddress < FANG_PTR32_OUTSIDE ) ) {
+			return (u32)nAddress;
+		}
+		return ma_window_OutsideHandle( pTarget );
+	}
+	static inline void *fang_Ptr32Unpack( u32 nValue ) {
+		return nValue < FANG_PTR32_OUTSIDE ? fang_Ptr( nValue ) : ma_window_OutsideTarget( nValue );
+	}
+
+	template< class T > struct CFPtr32 {
+		u32 m_nLowBits;
+
+		CFPtr32() = default;
+		inline CFPtr32( T *pTarget ) : m_nLowBits( fang_Ptr32Pack( pTarget ) ) {}
+		inline CFPtr32 &operator=( T *pTarget ) { m_nLowBits = fang_Ptr32Pack( pTarget ); return *this; }
+		inline operator T *() const { return (T *)fang_Ptr32Unpack( m_nLowBits ); }
+		inline T *operator->() const { return (T *)fang_Ptr32Unpack( m_nLowBits ); }
+		inline explicit operator u32() const { return m_nLowBits; }
+		inline explicit operator s32() const { return (s32)m_nLowBits; }
+		template< class U > inline explicit operator U *() const { return (U *)fang_Ptr32Unpack( m_nLowBits ); }
+		inline CFPtr32 &operator+=( long nCount ) { return *this = (T *)*this + nCount; }
+		inline CFPtr32 &operator-=( long nCount ) { return *this = (T *)*this - nCount; }
+		inline CFPtr32 &operator++() { return *this = (T *)*this + 1; }
+		inline CFPtr32 &operator--() { return *this = (T *)*this - 1; }
+		inline T *operator++( int ) { T *pOld = *this; *this = pOld + 1; return pOld; }
+		inline T *operator--( int ) { T *pOld = *this; *this = pOld - 1; return pOld; }
+	};
+	#define FPTR32( Type )			CFPtr32< Type >
+#else
+	#define FPTR32( Type )			Type *
+#endif
+
 //------------------------------------------------------------------------------------------------
 // Function inlining:
 

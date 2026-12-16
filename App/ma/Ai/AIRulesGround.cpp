@@ -2552,7 +2552,11 @@ static void _ExtractRuleSet_Rat0Data(	CAIMemoryLarge* pMem,
 {
 	FASSERT(pMem && puVehicleSplinePoint && peRat0RuleSetState && pnRequestPathRetryCount && ppVehicleSpline);
 	u8 *pBuff = (u8*) &(pMem->m_uSmallData);
-	pBuff = pMem->PeekU32(pBuff, (u32*) ppVehicleSpline);				//2
+	// The pack holds the pointer in 4 bytes. fang_Ptr makes the full pointer from them, as the 64-bit build
+	// needs, and a peek straight into the pointer would set only half of it.
+	u32 uVehicleSpline;
+	pBuff = pMem->PeekU32(pBuff, &uVehicleSpline);					//4
+	*ppVehicleSpline = (CESpline*) fang_Ptr(uVehicleSpline);
 	pBuff = pMem->PeekU16(pBuff, puVehicleSplinePoint);			//2
 	pBuff = pMem->PeekU16(pBuff, peRat0RuleSetState);			//2
 	pBuff = pMem->PeekS16(pBuff, pnRequestPathRetryCount);		//2

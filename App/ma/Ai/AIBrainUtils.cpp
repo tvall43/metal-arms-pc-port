@@ -107,7 +107,11 @@ void ExtractWanderParams(	CAIMemoryLarge* pParamPack,
 		*pbStayInRoom = tmp1;
 		pBuff = pParamPack->PeekU8U8(pBuff, puSpeedPctMin, puSpeedPctMax);
 		pBuff = pParamPack->PeekU8U8(pBuff, puSociable, puCuriosity);		  
-		pBuff = pParamPack->PeekU32(pBuff, (u32*) ppszPathName);			//4
+		// The pack holds the pointer in 4 bytes. fang_Ptr makes the full pointer from them, as the 64-bit build
+		// needs, and a peek straight into the pointer would set only half of it.
+		u32 uPathName;
+		pBuff = pParamPack->PeekU32(pBuff, &uPathName);					//4
+		*ppszPathName = (cchar*) fang_Ptr(uPathName);
 		FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
 	}
 }
@@ -142,8 +146,13 @@ void ExtractPatrolParams(	CAIMemoryLarge* pParamPack,
 	if (pParamPack)
 	{
 		u8 *pBuff = (u8*) &(pParamPack->m_uSmallData);
-		pBuff = pParamPack->PeekU32(pBuff, (u32*) ppszPathName);			//4
-		pBuff = pParamPack->PeekU32(pBuff, (u32*) ppaszIgonoreZones);		//4
+		// The pack holds each pointer in 4 bytes. fang_Ptr makes the full pointer from them, as the 64-bit build
+		// needs, and a peek straight into the pointer would set only half of it.
+		u32 uPathName, uIgnoreZones;
+		pBuff = pParamPack->PeekU32(pBuff, &uPathName);					//4
+		pBuff = pParamPack->PeekU32(pBuff, &uIgnoreZones);				//4
+		*ppszPathName = (cchar*) fang_Ptr(uPathName);
+		*ppaszIgonoreZones = (cchar**) fang_Ptr(uIgnoreZones);
 		pBuff = pParamPack->PeekU8U8(pBuff, puPatrolSpeed, puDirection);	//2
 		pBuff = pParamPack->PeekU8U8(pBuff, puNumIgnoreZones, NULL);		//2
 		FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
@@ -333,9 +342,15 @@ void ExtractTalkToParams(	CAIMemoryLarge* pParamPack,
 	FASSERT(pParamPack && puLookAtObjGUID && puTimeOut && pbStopFirst && ppTalkModeFunc && ppvData1 && ppvData2);
 	u8 *pBuff = (u8*) &(pParamPack->m_uSmallData);
 	pBuff = pParamPack->PeekU32(pBuff, puLookAtObjGUID);			//4
-	pBuff = pParamPack->PeekU32(pBuff, (u32*)ppTalkModeFunc);		//4
-	pBuff = pParamPack->PeekU32(pBuff, (u32*)ppvData1);				//4
-	pBuff = pParamPack->PeekU32(pBuff, (u32*)ppvData2);				//4
+	// The pack holds each pointer in 4 bytes. fang_Ptr makes the full pointer from them, as the 64-bit build
+	// needs, and a peek straight into the pointer would set only half of it.
+	u32 uTalkModeFunc, uData1, uData2;
+	pBuff = pParamPack->PeekU32(pBuff, &uTalkModeFunc);				//4
+	pBuff = pParamPack->PeekU32(pBuff, &uData1);					//4
+	pBuff = pParamPack->PeekU32(pBuff, &uData2);					//4
+	*ppTalkModeFunc = fang_Ptr(uTalkModeFunc);
+	*ppvData1 = fang_Ptr(uData1);
+	*ppvData2 = fang_Ptr(uData2);
 	pBuff = pParamPack->PeekU8U8(pBuff, &bStopFirst, puTimeOut);	//2
 	*pbStopFirst = bStopFirst;
 	FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));

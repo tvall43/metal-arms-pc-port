@@ -1340,7 +1340,7 @@ void CGeneralCorrosiveGame::Save( s32 nCheckpointID ) {
 		m_pGeneralCorrosiveGame->m_hSaveData[ nCheckpointID ] = CFCheckPoint::CreateObjectDataHandle();
 
 		CFCheckPoint::SaveData( m_pGeneralCorrosiveGame->m_nChipsCollected );
-		CFCheckPoint::SaveData( (u32 &)m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
+		CFCheckPoint::SavePtr( m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
 		CFCheckPoint::SaveData( m_pGeneralCorrosiveGame->m_bGlitchInPossessionOfCorrosive );
 		CFCheckPoint::SaveData( m_pGeneralCorrosiveGame->m_nNumTimesCorrosiveHasBeenHit );
 		CFCheckPoint::SaveData( CCorrosiveCombat::GetAggressiveness() );
@@ -1354,7 +1354,7 @@ void CGeneralCorrosiveGame::Restore( s32 nCheckpointID ) {
 		CFCheckPoint::SetObjectDataHandle( m_pGeneralCorrosiveGame->m_hSaveData[ nCheckpointID ] );
 
 		CFCheckPoint::LoadData( m_pGeneralCorrosiveGame->m_nChipsCollected );
-		CFCheckPoint::LoadData( (u32 &)m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
+		CFCheckPoint::LoadPtr( m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
 		CFCheckPoint::LoadData( m_pGeneralCorrosiveGame->m_bGlitchInPossessionOfCorrosive );
 		CFCheckPoint::LoadData( m_pGeneralCorrosiveGame->m_nNumTimesCorrosiveHasBeenHit );
 		CFCheckPoint::LoadData( fTempAggression );

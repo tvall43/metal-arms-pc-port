@@ -9643,7 +9643,7 @@ BOOL CBot::CheckpointSave( void )
 	CFCheckPoint::SaveData( m_nBotFlags2);
 	CFCheckPoint::SaveData( (u32&) m_uLifeCycleState );
 	CFCheckPoint::SaveData( m_uBotDeathFlags );
-	CFCheckPoint::SaveData( (u32&) m_pInventory );
+	CFCheckPoint::SavePtr( m_pInventory );
 	CFCheckPoint::SaveData( (u32&) m_eSpotLightState );
 	CFCheckPoint::SaveData( (u32&) m_nSleepState );
 
@@ -9707,7 +9707,7 @@ void CBot::CheckpointRestore( void )
 	CFCheckPoint::LoadData( m_nBotFlags2);
 	CFCheckPoint::LoadData( (u32&) m_uLifeCycleState );
 	CFCheckPoint::LoadData( m_uBotDeathFlags );
-	CFCheckPoint::LoadData( (u32&) pInventory );
+	CFCheckPoint::LoadPtr( pInventory );
 	CFCheckPoint::LoadData( (u32&) m_eSpotLightState );
 	CFCheckPoint::LoadData( (u32&) m_nSleepState );
 

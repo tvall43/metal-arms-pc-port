@@ -1998,7 +1998,7 @@ BOOL CMeshEntity::CheckpointSave( void ) {
 	CFCheckPoint::SaveData( (u32&) m_nUserAnim_Flip );
 	CFCheckPoint::SaveData( m_nMeshEntityFlags );
 	CFCheckPoint::SaveData( m_nUserAnim_CurrentInstIndex );
-	CFCheckPoint::SaveData( (u32&) m_pUserAnim_CurrentInst );
+	CFCheckPoint::SavePtr( m_pUserAnim_CurrentInst );
 	CFCheckPoint::SaveData( m_nMeshFlipIndex);
 	return TRUE;
 }
@@ -2014,7 +2014,7 @@ void CMeshEntity::CheckpointRestore( void ) {
 	CFCheckPoint::LoadData( (u32&) m_nUserAnim_Flip );
 	CFCheckPoint::LoadData( m_nMeshEntityFlags );
 	CFCheckPoint::LoadData( m_nUserAnim_CurrentInstIndex );
-	CFCheckPoint::LoadData( (u32&) m_pUserAnim_CurrentInst );
+	CFCheckPoint::LoadPtr( m_pUserAnim_CurrentInst );
 	u32 uMeshFlipIndex;
 	CFCheckPoint::LoadData( uMeshFlipIndex);
 	SelectMesh( uMeshFlipIndex, TRUE, TRUE );

@@ -269,7 +269,7 @@ BOOL CFVerlet::CheckPointSave( void ) {
 	//creation.  At this point, I will NOT make that assumption, and see what
 	//our memory usage ends up to be.
 
-	CFCheckPoint::SaveData( (u32&) m_pNetMaster );
+	CFCheckPoint::SavePtr( m_pNetMaster );
 	CFCheckPoint::SaveData( m_nFlags ); // this is a u16, but it's going to eat up a u32 worth of memory
 
 	if( m_pNetMaster == this ) {
@@ -285,7 +285,7 @@ BOOL CFVerlet::CheckPointSave( void ) {
 		CFCheckPoint::SaveData( uPackedVal );
 	}
 
-	CFCheckPoint::SaveData( (u32&) m_pWorldMesh );
+	CFCheckPoint::SavePtr( m_pWorldMesh );
 	CFCheckPoint::SaveData( m_fGravity );
 	CFCheckPoint::SaveData( m_fMass );
 	CFCheckPoint::SaveData( m_fPrimeSecs );
@@ -325,7 +325,7 @@ BOOL CFVerlet::CheckPointLoad( void ) {
 		m_nNetListMember = NET_LIST_MEMBER_COUNT;
 	}
 
-	CFCheckPoint::LoadData( (u32&) m_pNetMaster );
+	CFCheckPoint::LoadPtr( m_pNetMaster );
 	flinklist_AddTail( &m_pNetMaster->m_NetSlaveRoot, this );
 
 	CFCheckPoint::LoadData( m_nFlags );
@@ -344,7 +344,7 @@ BOOL CFVerlet::CheckPointLoad( void ) {
 			flinklist_AddTail( &m_InactiveNetsRoot, this );
 		}
 	}
-	CFCheckPoint::LoadData( (u32&) m_pWorldMesh );
+	CFCheckPoint::LoadPtr( m_pWorldMesh );
 	CFCheckPoint::LoadData( m_fGravity );
 	CFCheckPoint::LoadData( m_fMass );
 	CFCheckPoint::LoadData( m_fPrimeSecs );
@@ -4295,13 +4295,13 @@ BOOL CFVerletTack::_CheckPointSave( void ) {
 	CFCheckPoint::SaveData( m_AnchorPos_WS );
 	CFCheckPoint::SaveData( m_BonedAnchorPos_BS );
 	CFCheckPoint::SaveData( m_nBonedAnchorComputedFrame );
-	CFCheckPoint::SaveData( (u32&) m_pBonedAnchorMtx );
-	CFCheckPoint::SaveData( (u32&) m_pAnchorPos_WS ); //this will also save off m_pAnchorTack as they are union'ed
+	CFCheckPoint::SavePtr( m_pBonedAnchorMtx );
+	CFCheckPoint::SavePtr( m_pAnchorPos_WS ); //this will also save off m_pAnchorTack as they are union'ed
 	CFCheckPoint::SaveData( m_fMinDistFromTackToAnchor );
 	CFCheckPoint::SaveData( m_fMaxDistFromTackToAnchor );
 	CFCheckPoint::SaveData( (void *) &m_Weights, sizeof( CFVec4 ) ); //I may be able to skip saving this, as it's precomputed...
 	CFCheckPoint::SaveData( (void *) &m_ScaledWeights, sizeof( CFVec4 ) ); //I may be able to skip this one too...
-	CFCheckPoint::SaveData( (u32&)m_pTackAnchoredToMe );
+	CFCheckPoint::SavePtr( m_pTackAnchoredToMe );
 	CFCheckPoint::SaveData( m_fAnchorUnitHealth ); //GOTTA SAVE THIS ONE... :)
 
 	// These next four items will be packed into a u32 for memory savings...
@@ -4312,7 +4312,7 @@ BOOL CFVerletTack::_CheckPointSave( void ) {
 	uPackedData |= ( m_nWireGeoIndex );
 	CFCheckPoint::SaveData( uPackedData );
 
-	CFCheckPoint::SaveData( (u32&) m_hExplosionGroup );
+	CFCheckPoint::SavePtr( m_hExplosionGroup );
 
 	return TRUE;
 }
@@ -4323,13 +4323,13 @@ BOOL CFVerletTack::_CheckPointLoad( void ) {
 	CFCheckPoint::LoadData( m_AnchorPos_WS );
 	CFCheckPoint::LoadData( m_BonedAnchorPos_BS );
 	CFCheckPoint::LoadData( m_nBonedAnchorComputedFrame );
-	CFCheckPoint::LoadData( (u32&) m_pBonedAnchorMtx );
-	CFCheckPoint::LoadData( (u32&) m_pAnchorPos_WS ); //this will also save off m_pAnchorTack as they are union'ed
+	CFCheckPoint::LoadPtr( m_pBonedAnchorMtx );
+	CFCheckPoint::LoadPtr( m_pAnchorPos_WS ); //this will also save off m_pAnchorTack as they are union'ed
 	CFCheckPoint::LoadData( m_fMinDistFromTackToAnchor );
 	CFCheckPoint::LoadData( m_fMaxDistFromTackToAnchor );
 	CFCheckPoint::LoadData( (void *) &m_Weights, sizeof( CFVec4 ) ); //I may be able to skip saving this, as it's precomputed...
 	CFCheckPoint::LoadData( (void *) &m_ScaledWeights, sizeof( CFVec4 ) ); //I may be able to skip this one too...
-	CFCheckPoint::LoadData( (u32&)m_pTackAnchoredToMe );
+	CFCheckPoint::LoadPtr( m_pTackAnchoredToMe );
 	CFCheckPoint::LoadData( m_fAnchorUnitHealth ); //GOTTA SAVE THIS ONE... :)
 
 	// These next four items will be unpacked from a u32...
@@ -4340,7 +4340,7 @@ BOOL CFVerletTack::_CheckPointLoad( void ) {
 	m_nBonedTackBoneIndex = (u8)( ( uPackedData >>  8 ) & 0xff );
 	m_nWireGeoIndex = (u8)( uPackedData & 0xff );
 
-	CFCheckPoint::LoadData( (u32&) m_hExplosionGroup );
+	CFCheckPoint::LoadPtr( m_hExplosionGroup );
 
 	return TRUE;
 }

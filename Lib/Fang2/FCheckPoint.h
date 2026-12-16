@@ -132,6 +132,11 @@ public:
 	static BOOL LoadData( CFQuatA &rData );
 	static BOOL LoadData( CFMtx43A &rData );
 
+	// A pointer is saved and loaded at its full size. A (u32 &) cast moves only 4 bytes, which is the whole
+	// pointer on a 32-bit build but only its lower half on a 64-bit build.
+	template <class T> static BOOL SavePtr( T *const &rpData ) { return SaveData( (void *)&rpData, sizeof( rpData ) ); }
+	template <class T> static BOOL LoadPtr( T *&rpData ) { return LoadData( (void *)&rpData, sizeof( rpData ) ); }
+
 //----------------------------------------------------------------------------------------------------------------------------------
 // Private Functions:
 //----------------------------------------------------------------------------------------------------------------------------------
