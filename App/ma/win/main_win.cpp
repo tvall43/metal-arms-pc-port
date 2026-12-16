@@ -1681,7 +1681,8 @@ static BOOL _RunGame( void )
 		char szLogPath[MAX_PATH] = "";
 		if( GetModuleFileNameA( NULL, szLogPath, MAX_PATH ) ) {
 			char *pDot = strrchr( szLogPath, '.' );
-			if( pDot ) *pDot = '\0';
+			// A dot in a folder name is not the start of a file extension.
+			if( pDot && !strchr( pDot, '\\' ) && !strchr( pDot, '/' ) ) *pDot = '\0';
 			strncat( szLogPath, "_asset_log.txt", MAX_PATH - strlen(szLogPath) - 1 );
 			_Trace( "[ma] asset log    : %s\n", szLogPath );
 			if( !ffile_LogSetFilename( szLogPath ) ) {
@@ -1701,7 +1702,10 @@ static BOOL _RunGame( void )
 	memset( &GameloopParms, 0, sizeof(GameloopParms) );
 
 	GameloopParms.fTargetFPS				= GAMELOOP_DEFAULT_TARGET_FPS;
-	GameloopParms.bSkipLevelSelect		= FALSE;
+	// The Windows dialog boots straight into the Level box's world with its
+	// "Skip Level Select" checkbox. On the non-Windows builds there is no
+	// dialog, so a development start with a Level= in the ini does the same.
+	GameloopParms.bSkipLevelSelect		= ( _bDevMode && _szLevelFile[0] ) ? TRUE : FALSE;
 	GameloopParms.bViewBounds			= FALSE;
 	GameloopParms.bShowFPS				= FALSE;
 	GameloopParms.nAnimPlaybackRate		= gameloop_GetAnimPlaybackRate();

@@ -21,6 +21,27 @@
   typedef unsigned char  u_char;
 #endif
 
+/* A cell is 32 bits wide and the abstract machine stores addresses in cells. The 64-bit
+ * port keeps the script program and the native functions inside one 4 GB window (see
+ * fang_Ptr in Lib/Fang2/fang.h), so a cell holds the low 32 bits of an address and
+ * AMX_ADDR() adds the window base again. The interpreter that replaces opcodes by label
+ * addresses needs the code of amx_Exec at an address that fits a cell, so a 64-bit build
+ * uses the ANSI C interpreter instead. (Ported from the fork's cd38e58.)
+ */
+#if defined(__LP64__)
+  #if defined(MA_LINUX)
+    /* The Linux window is the low 4 GB, so a cell is the address itself. */
+    #define AMX_ADDR(v)   ((uint32_t)(v) ? (void *)(uintptr_t)(uint32_t)(v) : (void *)0)
+  #else
+    #define AMX_ADDR(v)   ((uint32_t)(v) ? (void *)(0x100000000ull | (uint32_t)(v)) : (void *)0)
+  #endif
+#else
+  #define AMX_ADDR(v)   ((void *)(v))
+  #if defined __GNUC__
+    #define AMX_LABEL_INTERPRETER
+  #endif
+#endif
+
 typedef enum {
   OP_NONE,              /* invalid opcode */
   OP_LOAD_PRI,
@@ -272,7 +293,7 @@ int AMXAPI amx_Callback(AMX *amx, cell index, cell *result, cell *params)
   }
 
   func=(AMX_FUNCSTUB *)(amx->base+(int)hdr->natives+(int)index*sizeof(AMX_FUNCSTUB));
-  f=(AMX_NATIVE)func->address;
+  f=(AMX_NATIVE)AMX_ADDR(func->address);
   if (f==NULL) {
     if (index<256 && !aLogged[index]) {
       aLogged[index]=1;
@@ -305,8 +326,8 @@ int AMXAPI amx_Debug(AMX *amx)
   #define JUMPABS(base,ip)      ((cell *)(base+*ip))
   #define RELOC_ABS(base, off)
 #else
-  #define JUMPABS(base, ip)     ((cell *)*ip)
-  #define RELOC_ABS(base, off)  *(ucell *)(base+(int)off) += (ucell)base
+  #define JUMPABS(base, ip)     ((cell *)AMX_ADDR(*ip))
+  #define RELOC_ABS(base, off)  *(ucell *)(base+(int)off) += (ucell)(size_t)base
 #endif
 
 #define DBGPARAM(v)     ( (v)=*(cell *)(code+(int)cip), cip+=sizeof(cell) )
@@ -320,7 +341,7 @@ static int amx_BrowseRelocate(AMX *amx)
   OPCODE op;
   int debug;
   int last_sym_global = 0;
-  #if defined __GNUC__ || defined ASM32 || defined JIT
+  #if defined AMX_LABEL_INTERPRETER || defined ASM32 || defined JIT
     ucell **opcode_list;
   #endif
   #if defined JIT
@@ -351,7 +372,7 @@ static int amx_BrowseRelocate(AMX *amx)
   if (debug)
     amx->flags=AMX_FLAG_DEBUG | AMX_FLAG_BROWSE;
 
-  #if defined __GNUC__ || defined ASM32 || defined JIT
+  #if defined AMX_LABEL_INTERPRETER || defined ASM32 || defined JIT
     amx_Exec(NULL, (cell *)&opcode_list, 0, 0);
   #endif
 
@@ -361,7 +382,7 @@ static int amx_BrowseRelocate(AMX *amx)
     assert(op>0 && op<OP_NUM_OPCODES);
     if ((int)op>=256)
       return AMX_ERR_INVINSTR;
-    #if defined __GNUC__ || defined ASM32 || defined JIT
+    #if defined AMX_LABEL_INTERPRETER || defined ASM32 || defined JIT
       /* relocate symbol */
       *(ucell **)(code+(int)cip) = opcode_list[op];
     #endif
@@ -1063,7 +1084,7 @@ int AMXAPI amx_Register(AMX *amx, AMX_NATIVE_INFO *list, int number)
       /* this function is not yet located */
       funcptr=findfunction(func->name,list,number);
       if (funcptr!=NULL)
-        func->address=(uint32_t)funcptr;
+        func->address=(uint32_t)(size_t)funcptr;
       else
         err=AMX_ERR_NOTFOUND;
     } /* if */
@@ -1096,7 +1117,7 @@ AMX_NATIVE_INFO * AMXAPI amx_NativeInfo(char *name,AMX_NATIVE func)
 #define CHKHEAP()       if (hea<amx->hlw) return AMX_ERR_HEAPLOW
 #endif //PS2
 
-#if defined __GNUC__
+#if defined AMX_LABEL_INTERPRETER
     /* GNU C version uses the "labels as values" extension to create
      * fast "indirect threaded" interpreter.
      */
@@ -2034,13 +2055,13 @@ static void *labels[] = {
   op_switch: {
     cell *cptr;
 
-    cptr=(cell *)*cip + 1;      /* +1, to skip the "casetbl" opcode */
-    cip=(cell *)*(cptr+1);      /* preset to "none-matched" case */
+    cptr=(cell *)AMX_ADDR(*cip) + 1;      /* +1, to skip the "casetbl" opcode */
+    cip=(cell *)AMX_ADDR(*(cptr+1));      /* preset to "none-matched" case */
     num=(int)*cptr;             /* number of records in the case table */
     for (cptr+=2; num>0 && *cptr!=pri; num--,cptr+=2)
       /* nothing */;
     if (num>0)
-      cip=(cell *)*(cptr+1);    /* case found */
+      cip=(cell *)AMX_ADDR(*(cptr+1));    /* case found */
     NEXT(cip);
     }
   op_casetbl:
@@ -2988,13 +3009,13 @@ int AMXAPI amx_Exec(AMX *amx, cell *retval, int index, int numparams, ...)
     case OP_SWITCH: {
       cell *cptr;
 
-      cptr=(cell *)*cip + 1;    /* +1, to skip the "casetbl" opcode */
-      cip=(cell *)*(cptr+1);    /* preset to "none-matched" case */
+      cptr=(cell *)AMX_ADDR(*cip) + 1;    /* +1, to skip the "casetbl" opcode */
+      cip=(cell *)AMX_ADDR(*(cptr+1));    /* preset to "none-matched" case */
       num=(int)*cptr;           /* number of records in the case table */
       for (cptr+=2; num>0 && *cptr!=pri; num--,cptr+=2)
         /* nothing */;
       if (num>0)
-        cip=(cell *)*(cptr+1);  /* case found */
+        cip=(cell *)AMX_ADDR(*(cptr+1));  /* case found */
       break;
     } /* case */
     case OP_SWAP_PRI:
@@ -3021,7 +3042,7 @@ int AMXAPI amx_Exec(AMX *amx, cell *retval, int index, int numparams, ...)
 #endif
 }
 
-#endif  /* __GNUC__ */
+#endif  /* AMX_LABEL_INTERPRETER */
 
 /* For interfacing applications not written in C/C++, amx_Execv() works like
  * amx_Exec(), but has all parameters passed via an array.

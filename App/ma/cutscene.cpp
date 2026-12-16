@@ -171,6 +171,9 @@ BOOL cutscene_Start( cutscene_Handle_t hCutscene, f32 fNormalizedVolume ){
 		floop_PauseGame( TRUE );
 
 		_bStarted = TRUE;
+
+		// tools/macos_drive.py reads this line and the end line to know when a movie plays.
+		DEVPRINTF( "[ma] cutscene: start '%s'\n", pCutsceneStruct->szFilename );
 	}
 
 	return TRUE;
@@ -211,6 +214,8 @@ void cutscene_End( void ){
 		
 		_hCurrentCutscene = CUTSCENE_INVALID_HANDLE;
 		_bStarted = FALSE;
+
+		DEVPRINTF( "[ma] cutscene: end\n" );
 	}
 }
 

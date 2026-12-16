@@ -117,7 +117,12 @@ typedef struct {
 	BotTalkCsv_Action_t **ppActions;	// there are nActionCount of these structs
 } BotTalkCsv_ActionListTable_t;
 
-#define BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION		( sizeof( BotTalkCsv_Action_t ) >> 2 )
+// An action has 6 fields in the csv file: 3 common ones and 3 of its type. The structure size
+// gives that number only where a pointer is 4 bytes wide, so the 32-bit build checks it.
+#define BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION		6
+#if !defined(__LP64__)
+typedef char BotTalkCsv_ActionFieldCountCheck_t[ ( ( sizeof( BotTalkCsv_Action_t ) >> 2 ) == BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION ) ? 1 : -1 ];
+#endif
 
 #endif
 

@@ -757,12 +757,12 @@ cell AMX_NATIVE_CALL CFST_WorldMeshWrapper::CFWM_Find(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CFST_WorldMeshWrapper::CFWM_IsValid(AMX *pAMX, cell *aParams)
 {
 	// This simply checks to see if a CFWorldMesh pointer is NULL.
-	return((CFWorldMesh *)(aParams[1]) != NULL);
+	return((CFWorldMesh *)fang_Ptr( (aParams[1]) ) != NULL);
 }
 
 cell AMX_NATIVE_CALL CFST_WorldMeshWrapper::CFWM_AddToWorld(AMX *pAMX, cell *aParams)
 {
-	CFWorldMesh *pWM = (CFWorldMesh *)(aParams[1]);
+	CFWorldMesh *pWM = (CFWorldMesh *)fang_Ptr( (aParams[1]) );
 	FASSERT(pWM != NULL);
 	pWM->AddToWorld();
 
@@ -771,7 +771,7 @@ cell AMX_NATIVE_CALL CFST_WorldMeshWrapper::CFWM_AddToWorld(AMX *pAMX, cell *aPa
 
 cell AMX_NATIVE_CALL CFST_WorldMeshWrapper::CFWM_RemoveFromWorld(AMX *pAMX, cell *aParams)
 {
-	CFWorldMesh *pWM = (CFWorldMesh *)(aParams[1]);
+	CFWorldMesh *pWM = (CFWorldMesh *)fang_Ptr( (aParams[1]) );
 	FASSERT(pWM != NULL);
 	pWM->RemoveFromWorld();
 
@@ -785,9 +785,9 @@ cell AMX_NATIVE_CALL CFST_WorldMeshWrapper::CFWM_Init(AMX *pAMX, cell *aParams)
 	oMeshInit.fCullDist2 = 0.0f;
 	oMeshInit.Mtx.Identity();
 	oMeshInit.nFlags = 0;
-	oMeshInit.pMesh = (FMesh_t *)(aParams[2]);
+	oMeshInit.pMesh = (FMesh_t *)fang_Ptr( (aParams[2]) );
 
-	CFWorldMesh *pWM = (CFWorldMesh *)(aParams[1]);
+	CFWorldMesh *pWM = (CFWorldMesh *)fang_Ptr( (aParams[1]) );
 	FASSERT(pWM != NULL);
 	pWM->Init(&oMeshInit);
 

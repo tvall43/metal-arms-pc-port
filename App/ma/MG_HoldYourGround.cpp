@@ -107,7 +107,7 @@ typedef struct {
 
 	// Retail 1.20 expanded Mini_Game to 104 fields. Fields 0-61 above match
 	// the leak layout; the remaining 42 fields are unused by this code but
-	// must be present so sizeof(_InitData_t)/4 == retail nNumFields.
+	// must be present so the structure has one member for each retail field.
 	cchar *pszLGExplosion;		// [62] LargeRatExplosion
 	cchar *pszPred1;			// [63]
 	cchar *pszPred2;			// [64]
@@ -140,7 +140,12 @@ typedef struct {
 
 } _InitData_t;
 
-#define _NUM_CSV_FIELDS		( sizeof( _InitData_t ) / 4 )
+// The csv table has one field for each member of _InitData_t. The structure size gives that
+// number only where a pointer is 4 bytes wide, so the 32-bit build checks it.
+#define _NUM_CSV_FIELDS		104
+#if !defined(__LP64__)
+typedef char _InitDataFieldCountCheck_t[ ( ( sizeof( _InitData_t ) / 4 ) == _NUM_CSV_FIELDS ) ? 1 : -1 ];
+#endif
 
 typedef struct {
 	u32 nNumPaths;

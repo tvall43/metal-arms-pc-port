@@ -1110,6 +1110,10 @@ BOOL CPauseScreen::Start(CInventory *pInventory )
 		CFAudioStream::SetGlobalPauseLevel( FAUDIO_PAUSE_LEVEL_1 );
 	}
 
+	// tools/macos_drive.py fails the level check and the pad check when the log has this line,
+	// because a check run presses no button in the level.
+	DEVPRINTF( "[ma] pause screen: open\n" );
+
 	return TRUE;
 }
 
