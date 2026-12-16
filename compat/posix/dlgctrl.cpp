@@ -135,13 +135,19 @@ static _Ctl_t *_CtlAt( int nX, int nY ) {
 // Rendering:
 //////////////////////////////////////////////////////////////////////////////////////
 
+// The debug font is 8 pixels wide, which is small for a settings dialog, so
+// the text renders at a scale. The scale wraps the one call: the geometry of
+// the controls stays in the 1:1 space of the window, or the content would
+// outgrow the window and the hit test would miss every visible control.
 static void _PaintText( SDL_Renderer *pRenderer, const char *pszText, float fX, float fY, BOOL bEnabled ) {
 	if( bEnabled ) {
 		SDL_SetRenderDrawColor( pRenderer, 0, 0, 0, 255 );
 	} else {
 		SDL_SetRenderDrawColor( pRenderer, 0x9A, 0x9A, 0x9A, 255 );
 	}
-	SDL_RenderDebugText( pRenderer, fX, fY, pszText );
+	SDL_SetRenderScale( pRenderer, _TEXT_SCALE, _TEXT_SCALE );
+	SDL_RenderDebugText( pRenderer, fX / _TEXT_SCALE, fY / _TEXT_SCALE, pszText );
+	SDL_SetRenderScale( pRenderer, 1.0f, 1.0f );
 }
 
 static void _PaintFrame( SDL_Renderer *pRenderer, const SDL_FRect *pRect, BOOL bRaised ) {
@@ -194,7 +200,7 @@ static void _PaintCtl( _Ctl_t *pCtl, int nIndex ) {
 			Rect.x += 1;
 		}
 		_PaintText( pRenderer, pCtl->szText,
-			Rect.x + ( Rect.w - strlen( pCtl->szText ) * _CHAR_WIDTH * _TEXT_SCALE ) * 0.5f / _TEXT_SCALE,
+			Rect.x + ( Rect.w - strlen( pCtl->szText ) * _CHAR_WIDTH * _TEXT_SCALE ) * 0.5f,
 			Rect.y + ( Rect.h - _CHAR_HEIGHT ) * 0.5f + 4, pCtl->bEnabled );
 		return;
 	}
@@ -238,7 +244,6 @@ static void _Paint( void ) {
 	SDL_SetRenderDrawColor( pRenderer, 0xF0, 0xF0, 0xF0, 255 );
 	SDL_RenderClear( pRenderer );
 
-	SDL_SetRenderScale( pRenderer, _TEXT_SCALE, _TEXT_SCALE );
 	for( i=0; i<_Launcher.nCtlCount; i++ ) {
 		if( _Launcher.aCtl[i].bVisible ) {
 			_PaintCtl( &_Launcher.aCtl[i], i );
@@ -261,7 +266,6 @@ static void _Paint( void ) {
 			_PaintText( pRenderer, pCtl->aszItems[i], Popup.x + 6, Popup.y + 6 + i * 18, !bHover );
 		}
 	}
-	SDL_SetRenderScale( pRenderer, 1.0f, 1.0f );
 	SDL_RenderPresent( pRenderer );
 }
 
