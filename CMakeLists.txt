@@ -176,10 +176,19 @@ if(MA_LINUX)
   find_library(MA_DXVK_D3D8 dxvk_d3d8
     PATHS "${MA_DXVK_ROOT}/lib" "${MA_DXVK_ROOT}/lib/x86_64-linux-gnu" "${MA_DXVK_ROOT}/lib/aarch64-linux-gnu"
     NO_DEFAULT_PATH REQUIRED)
+  # d3d8 links d3d9. It is linked directly as well: the executable's $ORIGIN
+  # run path finds its own direct dependencies only (a RUNPATH is not
+  # transitive), and the release zip keeps both libraries beside it.
+  find_library(MA_DXVK_D3D9 dxvk_d3d9
+    PATHS "${MA_DXVK_ROOT}/lib" "${MA_DXVK_ROOT}/lib/x86_64-linux-gnu" "${MA_DXVK_ROOT}/lib/aarch64-linux-gnu"
+    NO_DEFAULT_PATH REQUIRED)
   find_package(SDL3 REQUIRED CONFIG)
   # compat/posix comes first: its windows.h adds to the DXVK one with #include_next.
   target_include_directories(fang2win PUBLIC compat/posix "${MA_DXVK_ROOT}/include/dxvk")
-  target_link_libraries(fang2win PUBLIC smallamx SDL3::SDL3 "${MA_DXVK_D3D8}")
+  # --no-as-needed around d3d9: the executable calls no d3d9 symbol itself,
+  # so the default would drop the library from the NEEDED list.
+  target_link_libraries(fang2win PUBLIC smallamx SDL3::SDL3 "${MA_DXVK_D3D8}"
+    "-Wl,--no-as-needed" "${MA_DXVK_D3D9}" "-Wl,--as-needed")
 endif()
 target_include_directories(fang2win PUBLIC
   Lib/Fang2
@@ -266,8 +275,11 @@ if(MA_LINUX)
     -no-pie -static-libstdc++ -static-libgcc
   )
   target_sources(metalarms PRIVATE App/ma/win/xiso_extract.cpp)
+  # The release zip holds metalarms next to the DXVK libraries it links,
+  # so its run path is the executable's own folder (no build machine path).
   set_target_properties(metalarms PROPERTIES
-    BUILD_RPATH "${MA_DXVK_ROOT}/lib"
+    BUILD_WITH_INSTALL_RPATH TRUE
+    INSTALL_RPATH "$ORIGIN"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 else()
   set(MA_EXE ma_win)
