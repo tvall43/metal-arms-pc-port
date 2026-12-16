@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include "mfc.h"    // stale MFC include; this file uses nothing from MFC
 #include <dinput.h>
+#include <SDL3/SDL.h>
 
 #include "fang.h"
 #include "fdx8.h"
@@ -78,6 +79,10 @@ typedef struct {
 	u32 uXInputSlot;
 	BOOL bSynthMerged;
 
+	// R165 SDL backend: this slot is owned by the SDL3 gamepad path rather
+	// than DirectInput/XInput.
+	BOOL bSDL;
+
 	FPadio_DeviceInfo_t oInfo;
 
 	u32 uAxis, uButtons;
@@ -94,6 +99,10 @@ typedef struct {
 // Module.
 static BOOL _bModuleStarted = FALSE;
 static BOOL _bModuleInstalled = FALSE;
+
+// R165 input backend selection. The default is set by main_win.cpp from
+// ma_win.ini [Input] Backend; fpadio_SetBackend is called before install.
+static FPadio_Backend_e _eInputBackend = FPADIO_BACKEND_AUTO;
 
 // Devices.
 static _Device_t _aoDevices[ FPADIO_MAX_DEVICES ];
@@ -201,11 +210,11 @@ typedef enum {
 	_XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED			= 0x01000000
 } _XInputCalibrationState_e;
 
-static f32 _afXInputDeadzoneLeft[ FPADIO_MAX_DEVICES ];
-static f32 _afXInputDeadzoneRight[ FPADIO_MAX_DEVICES ];
-static u32 _auXInputCalibrationState[ FPADIO_MAX_DEVICES ];
-static BOOL _aabXInputMovedPassedThreshold[ FPADIO_MAX_DEVICES ][ _XINPUT_CALIBRATION_AXIS_COUNT ];
-static BOOL _abXInputFirstConnectionSeen[ FPADIO_MAX_DEVICES ];
+static f32 _afDeadzoneLeft[ FPADIO_MAX_DEVICES ];
+static f32 _afDeadzoneRight[ FPADIO_MAX_DEVICES ];
+static u32 _auCalibrationState[ FPADIO_MAX_DEVICES ];
+static BOOL _aabMovedPassedThreshold[ FPADIO_MAX_DEVICES ][ _XINPUT_CALIBRATION_AXIS_COUNT ];
+static BOOL _abFirstConnectionSeen[ FPADIO_MAX_DEVICES ];
 
 // R165: XInput gets its own polling thread. Wine's xinput1_3 can stall inside
 // XInputGetState/XInputSetState during a controller swap, and there is no way
@@ -214,15 +223,28 @@ static BOOL _abXInputFirstConnectionSeen[ FPADIO_MAX_DEVICES ];
 // DirectInput, rendering, or audio. The main sampler reads this snapshot and
 // ignores it once the heartbeat goes stale, so a stuck pad cannot leave the
 // player running in one direction either.
-static HANDLE _hXInputPollingThread = NULL;
-static HANDLE _hXInputStopEvent = NULL;
-static CRITICAL_SECTION _oXInputSnapshotCS;
-static BOOL _bXInputSnapshotCSInitialized = FALSE;
-static BOOL _bXInputPollingThreadStuck = FALSE;
-static FPadio_Sample_t _aoXInputSnapshot[ FPADIO_MAX_DEVICES ];
-static DWORD _adwXInputSnapshotTick[ FPADIO_MAX_DEVICES ];
-static BOOL _abXInputSnapshotValid[ FPADIO_MAX_DEVICES ];
-static BOOL _abXInputSnapshotStaleLogged[ FPADIO_MAX_DEVICES ];
+static HANDLE _hInputPollingThread = NULL;
+static HANDLE _hInputStopEvent = NULL;
+static CRITICAL_SECTION _oInputSnapshotCS;
+static BOOL _bInputSnapshotCSInitialized = FALSE;
+static BOOL _bInputPollingThreadStuck = FALSE;
+static FPadio_Sample_t _aoInputSnapshot[ FPADIO_MAX_DEVICES ];
+static DWORD _adwInputSnapshotTick[ FPADIO_MAX_DEVICES ];
+static BOOL _abInputSnapshotValid[ FPADIO_MAX_DEVICES ];
+static BOOL _abInputSnapshotStaleLogged[ FPADIO_MAX_DEVICES ];
+
+// R165 SDL3 backend state. The polling thread owns these handles; the main
+// sampler reads the backend-neutral snapshot above.
+static SDL_Gamepad *_apSDLGamepads[ FPADIO_MAX_DEVICES ];
+static SDL_JoystickID _anSDLGamepadIDs[ FPADIO_MAX_DEVICES ];
+static BOOL _abSDLGamepadConnected[ FPADIO_MAX_DEVICES ];
+static BOOL _bSDLInitialized = FALSE;
+static volatile BOOL _bSDLForcefeedbackDirty = FALSE;
+static WORD _awSDLLastLeft[ FPADIO_MAX_DEVICES ];
+static WORD _awSDLLastRight[ FPADIO_MAX_DEVICES ];
+static BOOL _abSDLVibrationSent[ FPADIO_MAX_DEVICES ];
+static BOOL _abSDLRumbleLogged[ FPADIO_MAX_DEVICES ];
+static DWORD _adwSDLLastRumble[ FPADIO_MAX_DEVICES ];
 
 static void _XInputEnsureCS( void )
 {
@@ -279,7 +301,7 @@ static BOOL _XInputLoad( void )
 
 static void _XInputUnload( void )
 {
-	if( _bXInputPollingThreadStuck )
+	if( _bInputPollingThreadStuck )
 	{
 		// The thread is still inside the XInput DLL. Unloading the module or
 		// deleting the locks underneath it would crash on the next call. Leak
@@ -301,10 +323,10 @@ static void _XInputUnload( void )
 		DeleteCriticalSection( &_oXInputCS );
 		_bXInputCSInitialized = FALSE;
 	}
-	if( _bXInputSnapshotCSInitialized )
+	if( _bInputSnapshotCSInitialized )
 	{
-		DeleteCriticalSection( &_oXInputSnapshotCS );
-		_bXInputSnapshotCSInitialized = FALSE;
+		DeleteCriticalSection( &_oInputSnapshotCS );
+		_bInputSnapshotCSInitialized = FALSE;
 	}
 }
 
@@ -387,9 +409,9 @@ static HANDLE _hPollingThread, _hPollingThreadMutex, _hSamplesAndDevicesMutex;
 static DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam );
 static BOOL CALLBACK _EnumDevicesCallback( LPCDIDEVICEINSTANCE pDevInst, LPVOID pParam );
 static BOOL CALLBACK _EnumAxesCallback( LPCDIDEVICEOBJECTINSTANCE pDevInst, LPVOID pParam );
-static BOOL _XInputThreadStart( void );
-static void _XInputThreadStop( void );
-static DWORD WINAPI _XInputPollingThreadProc( LPVOID pParam );
+static BOOL _InputThreadStart( void );
+static void _InputThreadStop( void );
+static DWORD WINAPI _InputPollingThreadProc( LPVOID pParam );
 
 
 static FINLINE void _RenormalizeStick( f32 &rfX, f32 &rfY ) {
@@ -728,9 +750,9 @@ static void _MergeKeyboardInto( FPadio_Sample_t *poPad, FPadio_Sample_t *poScrat
 // Retail XInput stick calibration. Once a stick has been pushed past 0.7 in all
 // four directions and returns near centre, the console narrows its deadzone:
 // left 0.45 -> 0.38, right 12000/32767 -> 9000/32767.
-static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
+static void _CalibrateSticks( u32 uSlot, const f32 *paf )
 {
-	u32 uPreviousState = _auXInputCalibrationState[ uSlot ];
+	u32 uPreviousState = _auCalibrationState[ uSlot ];
 	u32 uState = uPreviousState;
 
 	if( ! uState )
@@ -747,25 +769,25 @@ static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
 
 		if( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD ) > fLeftX )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_NEG ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_NEG ] = TRUE;
 		}
 		if( _XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD < fLeftX )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_POS ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_POS ] = TRUE;
 		}
 		if( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD ) > fLeftY )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG ] = TRUE;
 		}
 		if( _XINPUT_DEADZONE_STICK_LEFT_CALIBRATION_THRESHOLD < fLeftY )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_POS ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_POS ] = TRUE;
 		}
 
-		if( _aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_POS ] &&
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_NEG ] &&
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_POS ] &&
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG ] )
+		if( _aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_POS ] &&
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_X_NEG ] &&
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_POS ] &&
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_LEFT_Y_NEG ] )
 		{
 			uState &= ( ~_XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED );
 			uState |= _XINPUT_CALIBRATION_STATE_LEFT_MOVED_PASS_THRESHOLD;
@@ -781,7 +803,7 @@ static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
 			( ( +_XINPUT_DEADZONE_STICK_LEFT_CALIBRATED ) > fLeftY ) &&
 			( ( -_XINPUT_DEADZONE_STICK_LEFT_CALIBRATED ) < fLeftY ) )
 		{
-			_afXInputDeadzoneLeft[ uSlot ] = _XINPUT_DEADZONE_STICK_LEFT_CALIBRATED;
+			_afDeadzoneLeft[ uSlot ] = _XINPUT_DEADZONE_STICK_LEFT_CALIBRATED;
 			uState &= ( ~_XINPUT_CALIBRATION_STATE_LEFT_MOVED_PASS_THRESHOLD );
 			uState |= _XINPUT_CALIBRATION_STATE_LEFT_CALIBRATED;
 		}
@@ -796,25 +818,25 @@ static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
 
 		if( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD ) > fRightX )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG ] = TRUE;
 		}
 		if( _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD < fRightX )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_POS ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_POS ] = TRUE;
 		}
 		if( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD ) > fRightY )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG ] = TRUE;
 		}
 		if( _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATION_THRESHOLD < fRightY )
 		{
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS ] = TRUE;
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS ] = TRUE;
 		}
 
-		if( _aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_POS ] &&
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG ] &&
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS ] &&
-			_aabXInputMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG ] )
+		if( _aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_POS ] &&
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_X_NEG ] &&
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_POS ] &&
+			_aabMovedPassedThreshold[ uSlot ][ _XINPUT_CALIBRATION_AXIS_RIGHT_Y_NEG ] )
 		{
 			uState &= ( ~_XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED );
 			uState |= _XINPUT_CALIBRATION_STATE_RIGHT_MOVED_PASS_THRESHOLD;
@@ -830,7 +852,7 @@ static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
 			( ( +_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED ) > fRightY ) &&
 			( ( -_XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED ) < fRightY ) )
 		{
-			_afXInputDeadzoneRight[ uSlot ] = _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED;
+			_afDeadzoneRight[ uSlot ] = _XINPUT_DEADZONE_STICK_RIGHT_CALIBRATED;
 			uState &= ( ~_XINPUT_CALIBRATION_STATE_RIGHT_MOVED_PASS_THRESHOLD );
 			uState |= _XINPUT_CALIBRATION_STATE_RIGHT_CALIBRATED;
 		}
@@ -841,12 +863,12 @@ static void _XInputCalibrateSticks( u32 uSlot, const f32 *paf )
 		uState = _XINPUT_CALIBRATION_STATE_CALIBRATED;
 	}
 
-	_auXInputCalibrationState[ uSlot ] = uState;
+	_auCalibrationState[ uSlot ] = uState;
 
 	if( uPreviousState && ! uState )
 	{
-		DEVPRINTF( "[ma] fpadio: xinput slot %u sticks calibrated (L dz=%.3f, R dz=%.3f).\n",
-			uSlot, _afXInputDeadzoneLeft[ uSlot ], _afXInputDeadzoneRight[ uSlot ] );
+		DEVPRINTF( "[ma] fpadio: slot %u sticks calibrated (L dz=%.3f, R dz=%.3f).\n",
+			uSlot, _afDeadzoneLeft[ uSlot ], _afDeadzoneRight[ uSlot ] );
 	}
 }
 
@@ -883,16 +905,16 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 		_abXInputPrevConnected[ uSlot ] = bConnected;
 		DEVPRINTF( "[ma] fpadio: xinput slot %u %s.\n", uSlot, bConnected ? "connected" : "disconnected" );
 
-		if( bConnected && _abXInputFirstConnectionSeen[ uSlot ] )
+		if( bConnected && _abFirstConnectionSeen[ uSlot ] )
 		{
-			_afXInputDeadzoneLeft[ uSlot ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
-			_afXInputDeadzoneRight[ uSlot ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
-			_auXInputCalibrationState[ uSlot ] = _XINPUT_CALIBRATION_STATE_CALIBRATED;
-			fang_MemZero( _aabXInputMovedPassedThreshold[ uSlot ], sizeof( _aabXInputMovedPassedThreshold[ uSlot ] ) );
+			_afDeadzoneLeft[ uSlot ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
+			_afDeadzoneRight[ uSlot ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
+			_auCalibrationState[ uSlot ] = _XINPUT_CALIBRATION_STATE_CALIBRATED;
+			fang_MemZero( _aabMovedPassedThreshold[ uSlot ], sizeof( _aabMovedPassedThreshold[ uSlot ] ) );
 		}
 		else if( bConnected )
 		{
-			_abXInputFirstConnectionSeen[ uSlot ] = TRUE;
+			_abFirstConnectionSeen[ uSlot ] = TRUE;
 		}
 	}
 
@@ -918,9 +940,9 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 	//
 	fX = (f32)poPad->sThumbLX * ( 1.0f / 32767.0f );
 	fY = (f32)poPad->sThumbLY * ( 1.0f / 32767.0f );
-	_ApplyDeadzoneXB( fX, _afXInputDeadzoneLeft[ uSlot ] );
-	_ApplyDeadzoneXB( fY, _afXInputDeadzoneLeft[ uSlot ] );
-	_RenormalizeStickXB( fX, fY, _afXInputDeadzoneLeft[ uSlot ] );
+	_ApplyDeadzoneXB( fX, _afDeadzoneLeft[ uSlot ] );
+	_ApplyDeadzoneXB( fY, _afDeadzoneLeft[ uSlot ] );
+	_RenormalizeStickXB( fX, fY, _afDeadzoneLeft[ uSlot ] );
 	paf[ FPADIO_INPUT_STICK_LEFT_X - 1 ] = fX;
 	paf[ FPADIO_INPUT_STICK_LEFT_Y - 1 ] = fY;
 
@@ -929,8 +951,8 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 	//
 	fX = (f32)poPad->sThumbRX * ( 1.0f / 32767.0f );
 	fY = (f32)poPad->sThumbRY * ( 1.0f / 32767.0f );
-	_ApplyDeadzoneScaledXB( fX, _afXInputDeadzoneRight[ uSlot ] );
-	_ApplyDeadzoneScaledXB( fY, _afXInputDeadzoneRight[ uSlot ] );
+	_ApplyDeadzoneScaledXB( fX, _afDeadzoneRight[ uSlot ] );
+	_ApplyDeadzoneScaledXB( fY, _afDeadzoneRight[ uSlot ] );
 	_RenormalizeStickSquareXB( fX, fY );
 	paf[ FPADIO_INPUT_STICK_RIGHT_X - 1 ] = fX;
 	paf[ FPADIO_INPUT_STICK_RIGHT_Y - 1 ] = fY;
@@ -966,7 +988,7 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 	paf[ FPADIO_INPUT_XB_DBUTTON_STICK_LEFT - 1 ] = ( poPad->wButtons & _XINPUT_GAMEPAD_LEFT_THUMB     ) ? 1.0f : 0.0f;
 	paf[ FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT- 1 ] = ( poPad->wButtons & _XINPUT_GAMEPAD_RIGHT_THUMB    ) ? 1.0f : 0.0f;
 
-	_XInputCalibrateSticks( uSlot, paf );
+	_CalibrateSticks( uSlot, paf );
 }
 
 // Phase 3 -- fill all four fpadio slots with XInput devices. Every slot is
@@ -1009,15 +1031,326 @@ static void _RegisterXInputDevices( void )
 		_awXInputLastLeft[ uIndex ]  = 0;
 		_awXInputLastRight[ uIndex ] = 0;
 
-		_afXInputDeadzoneLeft[ uIndex ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
-		_afXInputDeadzoneRight[ uIndex ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
-		_auXInputCalibrationState[ uIndex ] =
+		_afDeadzoneLeft[ uIndex ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
+		_afDeadzoneRight[ uIndex ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
+		_auCalibrationState[ uIndex ] =
 			( _XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED | _XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED );
-		_abXInputFirstConnectionSeen[ uIndex ] = FALSE;
-		fang_MemZero( _aabXInputMovedPassedThreshold[ uIndex ], sizeof( _aabXInputMovedPassedThreshold[ uIndex ] ) );
+		_abFirstConnectionSeen[ uIndex ] = FALSE;
+		fang_MemZero( _aabMovedPassedThreshold[ uIndex ], sizeof( _aabMovedPassedThreshold[ uIndex ] ) );
 	}
 	_bXInputForcefeedbackDirty = FALSE;
 }
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// R165 SDL3 backend ([Input] Backend=SDL, the default). Modeled on OpenCE's
+// xinput_sdl.c: SDL's gamepad layer owns enumeration, hotplug and mapping,
+// and its normalized state feeds the same retail Xbox translation the XInput
+// path uses (per-slot deadzones, square-stick response, calibration). Every
+// SDL call stays on the input thread, exactly like XInputGetState.
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+static BOOL _SDLInit( void )
+{
+	if( _bSDLInitialized )
+	{
+		return TRUE;
+	}
+
+	SDL_SetHint( SDL_HINT_APP_NAME, "Metal Arms" );
+
+	if( ! SDL_Init( SDL_INIT_GAMEPAD ) )
+	{
+		DEVPRINTF( "[ma] fpadio: SDL_Init(SDL_INIT_GAMEPAD) failed (\"%s\").\n", SDL_GetError() );
+		return FALSE;
+	}
+
+	_bSDLInitialized = TRUE;
+	return TRUE;
+}
+
+static void _SDLShutdown( void )
+{
+	u32 uIndex;
+
+	for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+	{
+		if( _apSDLGamepads[ uIndex ] )
+		{
+			SDL_CloseGamepad( _apSDLGamepads[ uIndex ] );
+			_apSDLGamepads[ uIndex ] = NULL;
+		}
+		_anSDLGamepadIDs[ uIndex ] = 0;
+		_abSDLGamepadConnected[ uIndex ] = FALSE;
+	}
+
+	if( _bSDLInitialized )
+	{
+		SDL_QuitSubSystem( SDL_INIT_GAMEPAD );
+		_bSDLInitialized = FALSE;
+	}
+}
+
+// Reconcile the four SDL slots with the pads SDL currently reports. Runs on
+// the input thread every tick (and once at install, where it also refreshes
+// the device names). Slot order is SDL's enumeration order; a pad that
+// leaves and returns keeps its slot.
+static void _SDLRefreshDevices( BOOL bUpdateNames )
+{
+	int nCount = 0;
+	SDL_JoystickID *panIDs;
+	u32 uIndex;
+
+	SDL_PumpEvents();
+	SDL_UpdateGamepads();
+
+	panIDs = SDL_GetGamepads( &nCount );
+	if( ! panIDs )
+	{
+		return; // transient failure; try again next tick
+	}
+
+	for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+	{
+		_Device_t *poDevice = &( _aoDevices[ uIndex ] );
+		SDL_JoystickID nID = ( (int)uIndex < nCount ) ? panIDs[ uIndex ] : 0;
+		BOOL bConnected;
+
+		if( nID != _anSDLGamepadIDs[ uIndex ] )
+		{
+			if( _apSDLGamepads[ uIndex ] )
+			{
+				SDL_CloseGamepad( _apSDLGamepads[ uIndex ] );
+				_apSDLGamepads[ uIndex ] = NULL;
+			}
+
+			_anSDLGamepadIDs[ uIndex ] = nID;
+
+			if( nID )
+			{
+				_apSDLGamepads[ uIndex ] = SDL_OpenGamepad( nID );
+			}
+		}
+
+		bConnected = ( NULL != _apSDLGamepads[ uIndex ] );
+
+		// Hotplug: same edge policy as _XInputSample. A replugged pad gets
+		// the wide initial deadzones but is marked already calibrated
+		// (retail behavior); the first connection after install is the
+		// install-time pad and keeps the install calibration state.
+		if( bConnected != _abSDLGamepadConnected[ uIndex ] )
+		{
+			_abSDLGamepadConnected[ uIndex ] = bConnected;
+			DEVPRINTF( "[ma] fpadio: sdl slot %u %s.\n", uIndex, bConnected ? "connected" : "disconnected" );
+
+			if( bConnected && _abFirstConnectionSeen[ uIndex ] )
+			{
+				_afDeadzoneLeft[ uIndex ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
+				_afDeadzoneRight[ uIndex ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
+				_auCalibrationState[ uIndex ] = _XINPUT_CALIBRATION_STATE_CALIBRATED;
+				fang_MemZero( _aabMovedPassedThreshold[ uIndex ], sizeof( _aabMovedPassedThreshold[ uIndex ] ) );
+			}
+			else if( bConnected )
+			{
+				_abFirstConnectionSeen[ uIndex ] = TRUE;
+			}
+		}
+
+		if( bUpdateNames && bConnected )
+		{
+			const char *pszName = SDL_GetGamepadName( _apSDLGamepads[ uIndex ] );
+			if( pszName && pszName[ 0 ] )
+			{
+				fclib_strcpy( poDevice->oInfo.szName, pszName );
+			}
+		}
+	}
+
+	SDL_free( panIDs );
+}
+
+// Translate one SDL gamepad into an fpadio sample. Same sign and mapping
+// conventions as _XInputSample; SDL reports up as -Y, so the stick Y axes
+// are negated to keep the game's up = +Y convention.
+static void _SDLSample( u32 uSlot, FPadio_Sample_t *poSample )
+{
+	SDL_Gamepad *poPad = _apSDLGamepads[ uSlot ];
+	f32 *paf = poSample->afInputValues;
+	f32 fX, fY;
+
+	fang_MemZero( paf, sizeof( poSample->afInputValues ) );
+
+	if( ! poPad )
+	{
+		poSample->bValid = FALSE;
+		return;
+	}
+
+	poSample->bValid = TRUE;
+
+	if( ! fdx8vid_HaveFocus() )
+	{
+		return;
+	}
+
+	//// Left stick -- retail Xbox processing, identical to the XInput path.
+	//
+	fX = (f32)SDL_GetGamepadAxis( poPad, SDL_GAMEPAD_AXIS_LEFTX ) * ( 1.0f / 32767.0f );
+	fY = (f32)SDL_GetGamepadAxis( poPad, SDL_GAMEPAD_AXIS_LEFTY ) * ( -1.0f / 32767.0f );
+	_ApplyDeadzoneXB( fX, _afDeadzoneLeft[ uSlot ] );
+	_ApplyDeadzoneXB( fY, _afDeadzoneLeft[ uSlot ] );
+	_RenormalizeStickXB( fX, fY, _afDeadzoneLeft[ uSlot ] );
+	paf[ FPADIO_INPUT_STICK_LEFT_X - 1 ] = fX;
+	paf[ FPADIO_INPUT_STICK_LEFT_Y - 1 ] = fY;
+
+	//// Right stick -- retail square response.
+	//
+	fX = (f32)SDL_GetGamepadAxis( poPad, SDL_GAMEPAD_AXIS_RIGHTX ) * ( 1.0f / 32767.0f );
+	fY = (f32)SDL_GetGamepadAxis( poPad, SDL_GAMEPAD_AXIS_RIGHTY ) * ( -1.0f / 32767.0f );
+	_ApplyDeadzoneScaledXB( fX, _afDeadzoneRight[ uSlot ] );
+	_ApplyDeadzoneScaledXB( fY, _afDeadzoneRight[ uSlot ] );
+	_RenormalizeStickSquareXB( fX, fY );
+	paf[ FPADIO_INPUT_STICK_RIGHT_X - 1 ] = fX;
+	paf[ FPADIO_INPUT_STICK_RIGHT_Y - 1 ] = fY;
+
+	//// D-pad -- digital, same signs as the XInput path.
+	//
+	fX = 0.0f;
+	fY = 0.0f;
+	if( SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT ) ) { fX += 1.0f; }
+	if( SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_DPAD_LEFT ) )  { fX -= 1.0f; }
+	if( SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_DPAD_UP ) )    { fY += 1.0f; }
+	if( SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_DPAD_DOWN ) )  { fY -= 1.0f; }
+	paf[ FPADIO_INPUT_DPAD_X - 1 ] = fX;
+	paf[ FPADIO_INPUT_DPAD_Y - 1 ] = fY;
+
+	//// Triggers -- SDL reports 0..32767 for both.
+	//
+	paf[ FPADIO_INPUT_TRIGGER_LEFT  - 1 ] =
+		(f32)SDL_GetGamepadAxis( poPad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER )  * ( 1.0f / 32767.0f );
+	paf[ FPADIO_INPUT_TRIGGER_RIGHT - 1 ] =
+		(f32)SDL_GetGamepadAxis( poPad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ) * ( 1.0f / 32767.0f );
+
+	//// Buttons -- SDL's positional names map onto the original Xbox face:
+	//// south=A, east=B, west=X, north=Y; bumpers -> White/Black.
+	//
+	paf[ FPADIO_INPUT_START                  - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_START          ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_XB_DBUTTON_BACK        - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_BACK           ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_CROSS_BOTTOM           - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_SOUTH          ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_CROSS_RIGHT            - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_EAST           ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_CROSS_LEFT             - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_WEST            ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_CROSS_TOP              - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_NORTH           ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_XB_ABUTTON_WHITE       - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER  ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_XB_ABUTTON_BLACK       - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_XB_DBUTTON_STICK_LEFT  - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_LEFT_STICK     ) ? 1.0f : 0.0f;
+	paf[ FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT - 1 ] = SDL_GetGamepadButton( poPad, SDL_GAMEPAD_BUTTON_RIGHT_STICK    ) ? 1.0f : 0.0f;
+
+	_CalibrateSticks( uSlot, paf );
+}
+
+// Runs on the input thread only. SDL rumble has a finite duration (unlike
+// XInput's persistent state), so a held level is renewed every 500 ms.
+static void _SDLDispatchForcefeedbacks( void )
+{
+	BOOL bFocus = fdx8vid_HaveFocus();
+	DWORD dwNow = GetTickCount();
+	u32 uIndex;
+
+	for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+	{
+		SDL_Gamepad *poPad = _apSDLGamepads[ uIndex ];
+		WORD wLeft, wRight;
+		BOOL bChanged, bRenew;
+
+		if( ! poPad )
+		{
+			continue;
+		}
+
+		wLeft  = (WORD)( ( bFocus ? _afMotorCoarse[ uIndex ] : 0.0f ) * 65535.0f );
+		wRight = (WORD)( ( bFocus ? _afMotorFine[   uIndex ] : 0.0f ) * 65535.0f );
+
+		bChanged = ( ( wLeft != _awSDLLastLeft[ uIndex ] ) || ( wRight != _awSDLLastRight[ uIndex ] ) );
+		bRenew   = ( ( wLeft || wRight ) && ( 500 <= ( dwNow - _adwSDLLastRumble[ uIndex ] ) ) );
+
+		if( ! ( bChanged || bRenew ) )
+		{
+			continue;
+		}
+
+		if( SDL_RumbleGamepad( poPad, wLeft, wRight, 65535 ) )
+		{
+			_awSDLLastLeft[ uIndex ]    = wLeft;
+			_awSDLLastRight[ uIndex ]   = wRight;
+			_adwSDLLastRumble[ uIndex ] = dwNow;
+			_abSDLVibrationSent[ uIndex ] = TRUE;
+
+			// One-shot diagnostic, same as the XInput path.
+			if( ( wLeft || wRight ) && ! _abSDLRumbleLogged[ uIndex ] )
+			{
+				DEVPRINTF( "[ma] fpadio: sdl slot %u rumble dispatched (L=%u R=%u).\n", uIndex, wLeft, wRight );
+				_abSDLRumbleLogged[ uIndex ] = TRUE;
+			}
+		}
+		else
+		{
+			_abSDLVibrationSent[ uIndex ] = FALSE; // retry next tick
+		}
+	}
+}
+
+// Fill all four fpadio slots with SDL gamepad devices, mirroring
+// _RegisterXInputDevices: slot 0 merges the keyboard synth (decision D5),
+// invalid samples mark unplugged ports, and hotplug brings them straight
+// back.
+static void _RegisterSDLDevices( void )
+{
+	u32 uIndex, uInput;
+	_Device_t *poDevice;
+	char szName[ 64 ];
+
+	for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+	{
+		poDevice = &( _aoDevices[ uIndex ] );
+
+		sprintf( szName, "SDL Gamepad %u", uIndex + 1 );
+
+		poDevice->bEnumerated  = FALSE; // Skips the DirectInput setup loop below.
+		poDevice->bAcquired    = TRUE;  // The input thread fills it.
+		poDevice->poDIDevice   = NULL;  // No DirectInput object to poll or release.
+		poDevice->bXInput      = FALSE;
+		poDevice->bSDL         = TRUE;
+		poDevice->uXInputSlot  = uIndex;
+		poDevice->bSynthMerged = ( 0 == uIndex );
+		poDevice->uAxis        = 0;
+		poDevice->uButtons     = FPADIO_MAX_INPUTS;
+
+		fclib_strcpy( poDevice->oInfo.szName, szName );
+		poDevice->oInfo.oeID    = FPADIO_INPUT_XB_GAMEPAD;
+		poDevice->oInfo.uInputs = FPADIO_MAX_INPUTS;
+		for( uInput = 0; uInput < FPADIO_MAX_INPUTS; ++uInput )
+		{
+			poDevice->oInfo.aeInputIDs[ uInput ] = (FPadio_InputID_e)( uInput + 1 );
+		}
+
+		_apSDLGamepads[ uIndex ]     = NULL;
+		_anSDLGamepadIDs[ uIndex ]   = 0;
+		_abSDLGamepadConnected[ uIndex ] = FALSE;
+		_abSDLVibrationSent[ uIndex ]    = FALSE;
+		_abSDLRumbleLogged[ uIndex ]     = FALSE;
+		_awSDLLastLeft[ uIndex ]     = 0;
+		_awSDLLastRight[ uIndex ]    = 0;
+		_adwSDLLastRumble[ uIndex ]  = 0;
+
+		_afDeadzoneLeft[ uIndex ] = _XINPUT_DEADZONE_STICK_LEFT_NOT_CALIBRATED;
+		_afDeadzoneRight[ uIndex ] = _XINPUT_DEADZONE_STICK_RIGHT_NOT_CALIBRATED;
+		_auCalibrationState[ uIndex ] =
+			( _XINPUT_CALIBRATION_STATE_LEFT_NOT_CALIBRATED | _XINPUT_CALIBRATION_STATE_RIGHT_NOT_CALIBRATED );
+		_abFirstConnectionSeen[ uIndex ] = FALSE;
+		fang_MemZero( _aabMovedPassedThreshold[ uIndex ], sizeof( _aabMovedPassedThreshold[ uIndex ] ) );
+	}
+	_bSDLForcefeedbackDirty = FALSE;
+}
+
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -1137,6 +1470,11 @@ FASSERT_NOW_MSG( "THIS IS VERY BAD!!" );
 } // _EnumAxesCallback
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+void fpadio_SetBackend( FPadio_Backend_e oeBackend )
+{
+	_eInputBackend = oeBackend;
+}
 
 BOOL fpadio_ModuleStartup( void )
 {
@@ -1264,6 +1602,33 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 	fang_MemZero( _afMotorCoarse, sizeof( _afMotorCoarse ) );
 	fang_MemZero( _afMotorFine,   sizeof( _afMotorFine ) );
 
+	if( FPADIO_BACKEND_SDL == _eInputBackend )
+	{
+		//// SDL mode: four pad slots through SDL3's gamepad layer, keyboard
+		//// merged into slot 0; DirectInput is not created and XInput is not
+		//// loaded. If SDL cannot start, the slots stay keyboard-only
+		//// (slot 0) instead of failing install.
+		//
+		if( _SDLInit() )
+		{
+			_RegisterSDLDevices();
+			_SDLRefreshDevices( TRUE ); // open the pads + real device names
+		}
+		else
+		{
+			_RegisterSDLDevices();
+		}
+
+		if( ! _InputThreadStart() )
+		{
+			DEVPRINTF( "[ma] fpadio: SDL poll thread failed; keyboard only.\n" );
+		}
+
+		_bModuleInstalled = TRUE;
+		ResumeThread( _hPollingThread );
+		return FPADIO_NO_ERROR;
+	}
+
 	DWORD dwExitCode;
 
 	////
@@ -1305,17 +1670,17 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 	BOOL bXInputProbeStuck = FALSE;
 	u32 uXInputCount = 0;
 
-	if( _XInputLoad() )
+	if( ( FPADIO_BACKEND_DIRECTINPUT != _eInputBackend ) && _XInputLoad() )
 	{
 		uXInputCount = _XInputConnectedCountTimed( &bXInputProbeStuck );
 		if( bXInputProbeStuck )
 		{
-			_bXInputPollingThreadStuck = TRUE; // skip XInputUnload later
+			_bInputPollingThreadStuck = TRUE; // skip XInputUnload later
 			DEVPRINTF( "[ma] fpadio: XInput probe stalled; XInput disabled for this session, using keyboard.\n" );
 		}
 		else
 		{
-			bXInputMode = ( uXInputCount > 0 );
+			bXInputMode = ( ( uXInputCount > 0 ) || ( FPADIO_BACKEND_XINPUT == _eInputBackend ) );
 		}
 	}
 
@@ -1554,7 +1919,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 
 	if( bXInputMode )
 	{
-		if( ! _XInputThreadStart() )
+		if( ! _InputThreadStart() )
 		{
 			DEVPRINTF( "[ma] fpadio: XInput poll thread failed; keyboard/DirectInput only.\n" );
 		}
@@ -1587,7 +1952,7 @@ void fpadio_Uninstall( void )
 
 	} while( STILL_ACTIVE == dwExitCode );
 
-	_XInputThreadStop();
+	_InputThreadStop();
 
 	for( u32 uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
 	{
@@ -1599,7 +1964,15 @@ void fpadio_Uninstall( void )
 	}
 
 	FDX8_SAFE_RELEASE( _pDInput );
-	_XInputUnload();
+
+	if( _bSDLInitialized )
+	{
+		_SDLShutdown();
+	}
+	else
+	{
+		_XInputUnload();
+	}
 
 	CloseHandle( _hPollingThreadMutex );
 	CloseHandle( _hSamplesAndDevicesMutex );
@@ -1644,7 +2017,11 @@ void fpadio_ApplyAllForcefeedbacks( void )
 	// freezes the picture while the audio thread keeps looping. Hand the work
 	// to the sampling thread instead, where a stall only starves input/rumble
 	// and the game loop keeps running.
-	if( _pfnXInputSetState )
+	if( _bSDLInitialized )
+	{
+		_bSDLForcefeedbackDirty = TRUE;
+	}
+	else if( _pfnXInputSetState )
 	{
 		_bXInputForcefeedbackDirty = TRUE;
 	}
@@ -1731,7 +2108,7 @@ static void _XInputDispatchForcefeedbacks( void )
 
 // XInput polling thread. It owns every XInput call. If Wine wedges one of
 // them, this thread stops but the rest of the process keeps running.
-static DWORD WINAPI _XInputPollingThreadProc( LPVOID pParam )
+static DWORD WINAPI _InputPollingThreadProc( LPVOID pParam )
 {
 	u32 uIndex;
 	_Device_t *poDevice;
@@ -1739,26 +2116,44 @@ static DWORD WINAPI _XInputPollingThreadProc( LPVOID pParam )
 
 	for( ;; )
 	{
-		if( WAIT_OBJECT_0 == WaitForSingleObject( _hXInputStopEvent, _uMiliSecBetweenSamples ) )
+		if( WAIT_OBJECT_0 == WaitForSingleObject( _hInputStopEvent, _uMiliSecBetweenSamples ) )
 		{
 			break;
+		}
+
+		if( _bSDLInitialized )
+		{
+			_SDLRefreshDevices( FALSE );
 		}
 
 		for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
 		{
 			poDevice = &( _aoDevices[ uIndex ] );
-			if( ! ( poDevice->bAcquired && poDevice->bXInput ) )
+			if( ! ( poDevice->bAcquired && ( poDevice->bXInput || poDevice->bSDL ) ) )
 			{
 				continue;
 			}
 
-			_XInputSample( poDevice->uXInputSlot, &oSample );
+			if( poDevice->bSDL )
+			{
+				_SDLSample( uIndex, &oSample );
+			}
+			else
+			{
+				_XInputSample( poDevice->uXInputSlot, &oSample );
+			}
 
-			EnterCriticalSection( &_oXInputSnapshotCS );
-			fang_MemCopy( &_aoXInputSnapshot[ uIndex ], &oSample, sizeof( oSample ) );
-			_adwXInputSnapshotTick[ uIndex ] = GetTickCount();
-			_abXInputSnapshotValid[ uIndex ] = oSample.bValid;
-			LeaveCriticalSection( &_oXInputSnapshotCS );
+			EnterCriticalSection( &_oInputSnapshotCS );
+			fang_MemCopy( &_aoInputSnapshot[ uIndex ], &oSample, sizeof( oSample ) );
+			_adwInputSnapshotTick[ uIndex ] = GetTickCount();
+			_abInputSnapshotValid[ uIndex ] = oSample.bValid;
+			LeaveCriticalSection( &_oInputSnapshotCS );
+		}
+
+		if( _bSDLForcefeedbackDirty )
+		{
+			_bSDLForcefeedbackDirty = FALSE;
+			_SDLDispatchForcefeedbacks();
 		}
 
 		if( _bXInputForcefeedbackDirty )
@@ -1771,66 +2166,66 @@ static DWORD WINAPI _XInputPollingThreadProc( LPVOID pParam )
 	return 0;
 }
 
-static BOOL _XInputThreadStart( void )
+static BOOL _InputThreadStart( void )
 {
-	if( _hXInputPollingThread )
+	if( _hInputPollingThread )
 	{
 		return TRUE;
 	}
 
-	if( ! _bXInputSnapshotCSInitialized )
+	if( ! _bInputSnapshotCSInitialized )
 	{
-		InitializeCriticalSection( &_oXInputSnapshotCS );
-		_bXInputSnapshotCSInitialized = TRUE;
+		InitializeCriticalSection( &_oInputSnapshotCS );
+		_bInputSnapshotCSInitialized = TRUE;
 	}
 
-	fang_MemZero( _aoXInputSnapshot, sizeof( _aoXInputSnapshot ) );
-	fang_MemZero( _adwXInputSnapshotTick, sizeof( _adwXInputSnapshotTick ) );
-	fang_MemZero( _abXInputSnapshotValid, sizeof( _abXInputSnapshotValid ) );
-	fang_MemZero( _abXInputSnapshotStaleLogged, sizeof( _abXInputSnapshotStaleLogged ) );
-	_bXInputPollingThreadStuck = FALSE;
+	fang_MemZero( _aoInputSnapshot, sizeof( _aoInputSnapshot ) );
+	fang_MemZero( _adwInputSnapshotTick, sizeof( _adwInputSnapshotTick ) );
+	fang_MemZero( _abInputSnapshotValid, sizeof( _abInputSnapshotValid ) );
+	fang_MemZero( _abInputSnapshotStaleLogged, sizeof( _abInputSnapshotStaleLogged ) );
+	_bInputPollingThreadStuck = FALSE;
 
-	_hXInputStopEvent = CreateEvent( NULL, TRUE, FALSE, NULL );
-	if( ! _hXInputStopEvent )
+	_hInputStopEvent = CreateEvent( NULL, TRUE, FALSE, NULL );
+	if( ! _hInputStopEvent )
 	{
 		DEVPRINTF( "[ma] fpadio: CreateEvent() for XInput poll thread failed.\n" );
 		return FALSE;
 	}
 
-	_hXInputPollingThread = CreateThread( NULL, 0, _XInputPollingThreadProc, NULL, CREATE_SUSPENDED, NULL );
-	if( ! _hXInputPollingThread )
+	_hInputPollingThread = CreateThread( NULL, 0, _InputPollingThreadProc, NULL, CREATE_SUSPENDED, NULL );
+	if( ! _hInputPollingThread )
 	{
 		DEVPRINTF( "[ma] fpadio: CreateThread() for XInput poll failed.\n" );
-		CloseHandle( _hXInputStopEvent );
-		_hXInputStopEvent = NULL;
+		CloseHandle( _hInputStopEvent );
+		_hInputStopEvent = NULL;
 		return FALSE;
 	}
 
-	ResumeThread( _hXInputPollingThread );
+	ResumeThread( _hInputPollingThread );
 	return TRUE;
 }
 
-static void _XInputThreadStop( void )
+static void _InputThreadStop( void )
 {
-	if( ! _hXInputPollingThread )
+	if( ! _hInputPollingThread )
 	{
 		return;
 	}
 
-	SetEvent( _hXInputStopEvent );
+	SetEvent( _hInputStopEvent );
 
 	// Do not wait forever on a Wine XInput stall. If it does not come back, the
 	// module and locks stay loaded for the remaining process lifetime.
-	if( WAIT_OBJECT_0 == WaitForSingleObject( _hXInputPollingThread, 1000 ) )
+	if( WAIT_OBJECT_0 == WaitForSingleObject( _hInputPollingThread, 1000 ) )
 	{
-		CloseHandle( _hXInputPollingThread );
-		_hXInputPollingThread = NULL;
-		CloseHandle( _hXInputStopEvent );
-		_hXInputStopEvent = NULL;
+		CloseHandle( _hInputPollingThread );
+		_hInputPollingThread = NULL;
+		CloseHandle( _hInputStopEvent );
+		_hInputStopEvent = NULL;
 	}
 	else
 	{
-		_bXInputPollingThreadStuck = TRUE;
+		_bInputPollingThreadStuck = TRUE;
 		DEVPRINTF( "[ma] fpadio: XInput poll thread did not exit; leaving it.\n" );
 	}
 }
@@ -1890,7 +2285,7 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 	f32 *pafInputValues, fX, fY;
 
 	do {
-		// XInput runs on its own thread (see _XInputPollingThreadProc). This
+		// XInput runs on its own thread (see _InputPollingThreadProc). This
 		// loop only reads its snapshot, so a Wine XInput stall cannot stop
 		// keyboard, DirectInput, rendering, or audio.
 		WaitForSingleObject( _hSamplesAndDevicesMutex, INFINITE );
@@ -1900,38 +2295,38 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 			poTempDevice = &( _aoDevices[ uIndex ] );
 			
 			if( poTempDevice->bAcquired ) {
-				//// XInput controller (phase 3): read the latest snapshot
+				//// XInput/SDL controller (phase 3): read the latest snapshot
 				//// from the dedicated XInput thread. If the snapshot has
 				//// gone stale (the XInput call is wedged), use a zeroed
 				//// pad and still merge the keyboard -- so slot 0 stays
 				//// playable and a stuck stick cannot keep the player
 				//// running forward. Slot 0 only merges the synth (D5).
-				if( poTempDevice->bXInput ) {
+				if( poTempDevice->bXInput || poTempDevice->bSDL ) {
 					DWORD dwAge;
 					BOOL bFresh = FALSE;
 
 					fang_MemZero( poTempSample, sizeof( *poTempSample ) );
 
-					EnterCriticalSection( &_oXInputSnapshotCS );
-					dwAge = GetTickCount() - _adwXInputSnapshotTick[ uIndex ];
-					if( _abXInputSnapshotValid[ uIndex ] &&
+					EnterCriticalSection( &_oInputSnapshotCS );
+					dwAge = GetTickCount() - _adwInputSnapshotTick[ uIndex ];
+					if( _abInputSnapshotValid[ uIndex ] &&
 						( dwAge <= _XINPUT_SNAPSHOT_STALE_MS ) ) {
-						fang_MemCopy( poTempSample, &_aoXInputSnapshot[ uIndex ], sizeof( *poTempSample ) );
+						fang_MemCopy( poTempSample, &_aoInputSnapshot[ uIndex ], sizeof( *poTempSample ) );
 						bFresh = TRUE;
 					}
-					LeaveCriticalSection( &_oXInputSnapshotCS );
+					LeaveCriticalSection( &_oInputSnapshotCS );
 
 					if( bFresh ) {
-						if( _abXInputSnapshotStaleLogged[ uIndex ] ) {
-							DEVPRINTF( "[ma] fpadio: xinput slot %u recovered.\n", poTempDevice->uXInputSlot );
-							_abXInputSnapshotStaleLogged[ uIndex ] = FALSE;
+						if( _abInputSnapshotStaleLogged[ uIndex ] ) {
+							DEVPRINTF( "[ma] fpadio: input slot %u recovered.\n", poTempDevice->uXInputSlot );
+							_abInputSnapshotStaleLogged[ uIndex ] = FALSE;
 						}
 					}
-					else if( _abXInputPrevConnected[ poTempDevice->uXInputSlot ] &&
-							 ! _abXInputSnapshotStaleLogged[ uIndex ] ) {
-						DEVPRINTF( "[ma] fpadio: xinput slot %u snapshot stale; using keyboard/DirectInput fallback.\n",
+					else if( ( poTempDevice->bSDL ? _abSDLGamepadConnected[ uIndex ] : _abXInputPrevConnected[ poTempDevice->uXInputSlot ] ) &&
+							 ! _abInputSnapshotStaleLogged[ uIndex ] ) {
+						DEVPRINTF( "[ma] fpadio: input slot %u snapshot stale; using keyboard/DirectInput fallback.\n",
 								   poTempDevice->uXInputSlot );
-						_abXInputSnapshotStaleLogged[ uIndex ] = TRUE;
+						_abInputSnapshotStaleLogged[ uIndex ] = TRUE;
 					}
 
 					if( poTempDevice->bSynthMerged ) {

@@ -41,6 +41,17 @@ typedef enum
 
 } FPadio_Error_e;
 
+// [ma] Input backend selection (main_win.cpp reads [Input] Backend from
+// ma_win.ini and calls fpadio_SetBackend before the game loop starts).
+typedef enum
+{
+	FPADIO_BACKEND_AUTO = 0,
+	FPADIO_BACKEND_SDL,
+	FPADIO_BACKEND_XINPUT,
+	FPADIO_BACKEND_DIRECTINPUT
+
+} FPadio_Backend_e;
+
 typedef enum
 {
 	FPADIO_INPUT_EMULATION_PLATFORM_NONE = 0,
@@ -183,6 +194,7 @@ typedef struct
 
 extern BOOL fpadio_ModuleStartup( void );
 extern void fpadio_ModuleShutdown( void );
+extern void fpadio_SetBackend( FPadio_Backend_e oeBackend );
 extern FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit = NULL ); // if DX8: poInit can't be NULL.
 extern void fpadio_Uninstall( void );
 extern BOOL fpadio_IsInstalled( void );

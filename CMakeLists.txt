@@ -132,6 +132,7 @@ target_include_directories(fang2win PUBLIC
   Lib/SmallAMX
   Lib/Bink
   compat
+  third_party/SDL3/include
 )
 target_include_directories(fang2win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(fang2win PUBLIC
@@ -144,6 +145,7 @@ target_link_libraries(fang2win PUBLIC
   uuid
   gdi32
   ole32
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/lib/libSDL3.dll.a
 )
 
 # ---------------------------------------------------------------------------
@@ -197,6 +199,13 @@ target_include_directories(ma_win PRIVATE
   Lib/SmallAMX
   Lib/Bink
   compat
+)
+# Keep SDL3.dll beside the locally built exe so Wine/native test runs have the
+# same runtime the release package ships.
+add_custom_command(TARGET ma_win POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/bin/SDL3.dll
+          $<TARGET_FILE_DIR:ma_win>
 )
 if(MA_BINK_BACKEND STREQUAL "internal")
   target_compile_definitions(ma_win PRIVATE __RADINEXE__)

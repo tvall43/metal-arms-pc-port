@@ -169,6 +169,7 @@ supported source yet (see Known gaps).
 | `[Video]` | `MovieScaling` | `fit` | Bink frame scaler: `fit` (aspect-locked, pillars where needed), `fill`, `stretch` |
 | `[Video]` | `MSAA` | 0 | Multisample anti-aliasing: `0` off, or `2`/`4`/`8`/`16` samples; uses the highest level the driver reports at or below the request (also in the launcher) |
 | `[Audio]` | `Volume2D`, `MinDistanceFraction` | engine defaults | Speech/UI volume and 3D sound falloff start |
+| `[Input]` | `Backend` | `SDL` | Controller path: `SDL` (SDL3 gamepad layer, the default), `XInput`, `DirectInput` (the pre-SDL Windows stack, kept for A/B testing and very old setups), or `Auto` (the R158-R165 auto-detect). `SDL3.dll` is imported at startup no matter which backend runs |
 | `[Mouse]` | `Sensitivity` | 1.0 | Mouse-look scale |
 | `[KEYMAP]` | `Jump`, `SelectPrimary`, `SelectSecondary`, `Action`, `Start`, `Back`, `Fire`, `Aim`, `Black`, `White`, `Crouch`, `Melee` | default bindings | Keyboard overrides for the pad action layer; buttons only (WASD / IJKL / arrows are fixed), unknown key names fall back to the default |
 | `[Paths]` | `MasterFile`, `Level`, `ScreenshotDir`, `ModRoot` | auto | Advanced; `MasterFile` is normally not needed. `ModRoot` forces one profile for testing |
@@ -189,9 +190,17 @@ canvas centred on screen.
 
 ## Controls
 
-- **Gamepads:** XInput (Xbox-family) controllers are the primary path;
-  DirectInput pads still enumerate. Layout matches the retail Xbox pad
-  (stick move/look, triggers fire/aim, Black/White quick-select, etc.).
+- **Gamepads:** SDL3 is the default backend (`[Input] Backend=SDL`): the
+  SDL3 gamepad layer owns enumeration, hotplug and mapping (modeled on
+  OpenCE's `xinput_sdl.c`), and its state feeds the same retail Xbox
+  translation the XInput path uses (per-slot stick deadzones/calibration,
+  square-stick response, analog triggers). `Backend=XInput` and
+  `Backend=DirectInput` keep the pre-SDL Windows stack selectable for A/B
+  testing and very old setups; `Auto` restores the R158-R165 auto-detect.
+  Layout matches the retail Xbox pad (stick move/look, triggers fire/aim,
+  Black/White quick-select, etc.). Rumble is supported per slot on the SDL
+  path (`SDL_RumbleGamepad`; note Bluetooth Xbox pads often cannot rumble
+  regardless of backend - use USB or the Xbox Wireless Adapter).
 - **Keyboard and mouse:** gameplay reads the same action layer, with mouse
   look built in - there is no separate keyboard/mouse consumer path.
 - Keyboard overrides per mapping go through `[KEYMAP]` (key names like `Tab`,
@@ -223,6 +232,10 @@ cmake --build build -j8
 ```
 
 - CMake >= 3.20, a 32-bit mingw-w64 toolchain (i686-w64-mingw32), C++11.
+- SDL3 is vendored under `third_party/SDL3` (3.4.22 i686-w64-mingw32
+  release: headers, import library, runtime DLL - zlib license). CMake
+  links it and the build copies `SDL3.dll` next to the exe automatically;
+  nothing is downloaded at build time.
 - `MA_BINK_BACKEND=internal` (the default) compiles the permissively licensed
   in-tree decoder from `Lib/Bink/internal` into the exe and removes the
   `binkw32.dll` import. `-DMA_BINK_BACKEND=external` keeps the RAD
@@ -257,6 +270,8 @@ Ref           reference material from the original drop
 TidBits       bits and pieces from the original drop
 cmake         toolchain + build scripts (mingw-w64 i686)
 compat        compatibility shims added by the port
+third_party   vendored SDL3 (headers, import lib, runtime DLL) for the
+              default input backend; nothing to download separately
 ```
 
 ## Port notes
@@ -323,9 +338,11 @@ stay intact. The work so far, in the order it mattered:
 - **Fog.** The 52 levels that set fog (depth + height bands, per level CSV) get
   it: destination-alpha back buffer, vertex-shader fog amounts, and the
   full-screen fog blend pass, matching the retail Xbox renderer.
-- **Input.** XInput pads (Xbox-family controllers preferred), DirectInput
-  fallback, raw mouse look with per-consumer behavior (driving, turrets,
-  site weapons), rebindable pad actions via `[KEYMAP]`.
+- **Input.** SDL3 gamepad backend by default (`[Input] Backend=SDL`,
+  modeled on OpenCE's `xinput_sdl.c`) with XInput/DirectInput selectable,
+  retail Xbox stick math and per-slot calibration on every path, raw mouse
+  look with per-consumer behavior (driving, turrets, site weapons),
+  rebindable pad actions via `[KEYMAP]`.
 - **Packaging and running.** Retail mode by default with `-dev` for the
   development shell, `ma_win.ini` beside the exe, portable `assets/`/`saves/`
   layout with profile migration, built-in XDVDFS extractor behind the

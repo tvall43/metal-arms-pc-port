@@ -95,6 +95,11 @@ extern BOOL FWin_bTEMPDebugCullNone;
 // what the ini says, and sets Gameloop_bRetailMode before the game starts.
 static BOOL _bDevMode = FALSE;
 
+// R165: input backend selection. SDL is the default because it gives the
+// OpenCE-style cross-platform controller path; XInput and DirectInput remain
+// selectable for A/B testing and for Windows XP.
+static FPadio_Backend_e _eInputBackend = FPADIO_BACKEND_SDL;
+
 
 static void _TraceV( const char *pszFormat, va_list Args )
 {
@@ -119,6 +124,27 @@ static void _Trace( const char *pszFormat, ... )
 		fputs( szBuf, _pLogFile );
 		fflush( _pLogFile );
 	}
+}
+
+static const char *_InputBackendName( FPadio_Backend_e oeBackend )
+{
+	switch( oeBackend ) {
+	case FPADIO_BACKEND_SDL: return "SDL";
+	case FPADIO_BACKEND_XINPUT: return "XInput";
+	case FPADIO_BACKEND_DIRECTINPUT: return "DirectInput";
+	case FPADIO_BACKEND_AUTO:
+	default: return "Auto";
+	}
+}
+
+static FPadio_Backend_e _ParseInputBackend( const char *pszName )
+{
+	if( !pszName ) return FPADIO_BACKEND_SDL;
+	if( !_stricmp( pszName, "sdl" ) || !_stricmp( pszName, "sdl3" ) ) return FPADIO_BACKEND_SDL;
+	if( !_stricmp( pszName, "xinput" ) ) return FPADIO_BACKEND_XINPUT;
+	if( !_stricmp( pszName, "directinput" ) || !_stricmp( pszName, "dinput" ) ) return FPADIO_BACKEND_DIRECTINPUT;
+	if( !_stricmp( pszName, "auto" ) ) return FPADIO_BACKEND_AUTO;
+	return FPADIO_BACKEND_SDL;
 }
 
 // <exe dir>\ma_win_log.txt -- beside the executable, like every other file
@@ -176,6 +202,7 @@ static void _OpenLog( void )
 		FAudio_f2DVolumeScale,
 		20.0f * (float)log10( (double)( FAudio_f2DVolumeScale > 0.0001f ? FAudio_f2DVolumeScale : 0.0001f ) ),
 		FAudio_fMinDistanceFraction );
+	_Trace( "[ma] input       : backend=%s\n", _InputBackendName( _eInputBackend ) );
 }
 
 // Also used by compat/mfc.cpp to report the game thread's lifecycle, which has
@@ -609,6 +636,16 @@ static void _LoadConfig( void )
 		FAudio_fMinDistanceFraction = fMin;
 	}
 
+	// [Input] Backend. Default SDL3 (the OpenCE-style cross-platform path);
+	// XInput and DirectInput remain selectable for A/B testing and for
+	// Windows XP machines that prefer the legacy stack.
+	{
+		char szBackend[32] = "";
+		oSettings.ReadCustomString( "Input", "Backend", "SDL", szBackend, sizeof( szBackend ) );
+		_eInputBackend = _ParseInputBackend( szBackend );
+		fpadio_SetBackend( _eInputBackend );
+	}
+
 	// Mouse look sensitivity (phase 1): scales only the mouse-look deltas in
 	// CPlayer::Work, not the sticks. Clamp to a sane band so a typo cannot
 	// freeze or rocket the view.
@@ -684,6 +721,7 @@ static void _SaveConfig( void )
 	}
 	oSettings.WriteCustomFloat( "Audio", "Volume2D", FAudio_f2DVolumeScale );
 	oSettings.WriteCustomFloat( "Audio", "MinDistanceFraction", FAudio_fMinDistanceFraction );
+	oSettings.WriteCustomString( "Input", "Backend", _InputBackendName( _eInputBackend ) );
 }
 
 // ---------------------------------------------------------------------------
