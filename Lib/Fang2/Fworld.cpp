@@ -377,7 +377,7 @@ static void _ResDestroyWorldCallback( void *pBase )
 //
 BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetBase, const CFWorldShapeInit *pShapeInitArray, u32 nShapeInitCount ) 
 {
-	const CFWorldShapeInit *pShapeInit;
+	CFWorldShapeInit *pShapeInit;
 	const CFWorldShapeMesh *pShapeMesh;
 	CFWorldMesh *pWorldMesh;
 	FMeshInit_t MeshInit;
@@ -387,17 +387,18 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 	FASSERT( _bModuleInitialized );
 	FASSERT( FWorld_pWorld );
 
-	// Fixup the pointers...
-	for( i=0, pShapeInit=pShapeInitArray; i<nShapeInitCount; i++, pShapeInit++ ) 
+	// Fixup the pointers. Write each one through its own type: after a write through a u32 pointer, GCC at -O2
+	// went on with the file offset that it had read before.
+	for( i=0, pShapeInit=(CFWorldShapeInit *)pShapeInitArray; i<nShapeInitCount; i++, pShapeInit++ ) 
 	{
 		if( pShapeInit->m_pShape ) 
 		{
-			*(u32 *)&pShapeInit->m_pShape = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pShape );
+			pShapeInit->m_pShape = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pShape );
 		}
 
 		if( pShapeInit->m_pGameData ) 
 		{
-			*(u32 *)&pShapeInit->m_pGameData = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pGameData );
+			pShapeInit->m_pGameData = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pGameData );
 		}
 
 		switch( pShapeInit->m_nShapeType ) 
@@ -407,7 +408,7 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 					CFWorldShapeSpline *pSpline = (CFWorldShapeSpline *)pShapeInit->m_pSpline;
 					if( pSpline->m_pPtArray ) 
 					{
-						*(u32 *)&pSpline->m_pPtArray = ( (u32)pFixupOffsetBase + (u32)pSpline->m_pPtArray );
+						pSpline->m_pPtArray = (CFVec3 *)( (u32)pFixupOffsetBase + (u32)pSpline->m_pPtArray );
 					}
 				}
 
@@ -418,14 +419,14 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 					CFWorldShapeMesh *pMesh = (CFWorldShapeMesh *)pShapeInit->m_pMesh;
 					if( pMesh->m_pszMeshName ) 
 					{
-						*(u32 *)&pMesh->m_pszMeshName = ( (u32)pFixupOffsetBase + (u32)pMesh->m_pszMeshName );
+						pMesh->m_pszMeshName = (cchar *)( (u32)pFixupOffsetBase + (u32)pMesh->m_pszMeshName );
 					}
 
 					for ( j = 0; j < FWORLD_MAX_MESH_SHAPE_LIGHTMAPS; j++ )
 					{
 						if( pMesh->m_papszLightMapName[j] ) 
 						{
-							*(u32 *)&pMesh->m_papszLightMapName[j] = ( (u32)pFixupOffsetBase + (u32)pMesh->m_papszLightMapName[j] );
+							pMesh->m_papszLightMapName[j] = (cchar *)( (u32)pFixupOffsetBase + (u32)pMesh->m_papszLightMapName[j] );
 						}
 					}
 
@@ -453,7 +454,7 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 	// A handler callback doesn't exist.
 	// Let's create meshes ourselves...
 
-	for( i=0, pShapeInit=pShapeInitArray; i<nShapeInitCount; i++, pShapeInit++ ) 
+	for( i=0, pShapeInit=(CFWorldShapeInit *)pShapeInitArray; i<nShapeInitCount; i++, pShapeInit++ ) 
 	{
 		if( pShapeInit->m_nShapeType==FWORLD_SHAPETYPE_MESH ) 
 		{

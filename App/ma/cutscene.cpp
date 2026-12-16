@@ -28,6 +28,7 @@
 #include "player.h"
 #include "fclib.h"
 #include "game.h"
+#include <stdlib.h>
 
 // cutscene Stats structure
 #define _MAX_MOVIE_CHARS			( 32 )
@@ -136,11 +137,15 @@ BOOL cutscene_Start( cutscene_Handle_t hCutscene, f32 fNormalizedVolume ){
 
 	_cutsceneStruct_t *pCutsceneStruct = ( _cutsceneStruct_t* ) _hCurrentCutscene;
 
-#if !FANG_PRODUCTION_BUILD
-	_bAllowEarlyTermination = TRUE;
-#else
-	_bAllowEarlyTermination = ( pCutsceneStruct->uNumTimesPlayed > 0 || game_IsCurrentGameAReplay() );
-#endif
+	// As in the retail game, a cutscene can be skipped only after it has played
+	// once, or in a replay of a level. MA_CUTSCENE_SKIP=1 lets a test run skip
+	// it on the first play too. (Ported from the fork's #42.)
+	static s32 _nSkipSwitch = -1;
+	if( _nSkipSwitch < 0 ) {
+		const char *pszSkipSwitch = getenv( "MA_CUTSCENE_SKIP" );
+		_nSkipSwitch = ( pszSkipSwitch && pszSkipSwitch[0] == '1' ) ? 1 : 0;
+	}
+	_bAllowEarlyTermination = ( _nSkipSwitch || pCutsceneStruct->uNumTimesPlayed > 0 || game_IsCurrentGameAReplay() );
 
 	fmovie2_Play( pCutsceneStruct->szFilename, fNormalizedVolume );
 	if( fmovie2_GetStatus() == FMOVIE2_STATUS_PLAYING ){

@@ -590,6 +590,7 @@ static BOOL _SP_Init( void ) {
 	floop_EnableGovernor( TRUE );
 
 	wpr_system_InitInGame();
+	wpr_system_StartWrapperMusic();
 	
 #if !GAMELOOP_EXTERNAL_DEMO
 	ffile_LogStop();
@@ -604,6 +605,8 @@ static void _UnloadAndExit( BOOL bLoadNextLevel ) {
 	if( !_pScreenInfo ) {
 		return;
 	}
+	// wpr_system_End clears the stream pointer and does not destroy an in-game stream, so the music stops first.
+	wpr_system_StopWrapperMusic();
 	wpr_system_End();
 
 	_pScreenInfo->pCamAnimInst = NULL;
@@ -648,6 +651,8 @@ static u32 _HowManyLettersShouldAppear( u32 nStringLen, f32 &rfTimer, f32 fChars
 
 static BOOL _SP_Work( void ) {
 	u32 nStringLen;
+
+	wpr_system_WrapperMusicWork();
 
 	if( _pScreenInfo->nState >= _STATE_FADE_IN ) {
 		gamepad_Sample();

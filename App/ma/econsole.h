@@ -195,6 +195,8 @@ private:
 
 	f32 m_fUnitLightAnim;						// unit anim time for das blinken lighten
 	f32 m_fMonitorScroll;						// scroll position of monitor tex
+	f32 m_fMonitorFlickerSecs;					// game time left until the next roll of the monitor flicker
+	BOOL m_bMonitorFlickerOn;					// result of the last roll of the monitor flicker
 	f32 m_fMonitorEmissive;						// current emissive value for monitor
 	FMeshTexLayerHandle_t m_hChipLightTex[MAX_CHIPS];	// handles to chip light textures
 	FMeshTexLayerHandle_t m_hButtonLightTex[MAX_CHIPS];	// handles to side button light textures
@@ -284,6 +286,7 @@ private:
 	void _Work_CheckpointRestore( void );
 	static void _DrawMilLogoOverlay( u32 nPlayerIndex, void *pUser );
 	void _UpdateLights( void );
+	BOOL _RollMonitorFlicker( f32 fChanceOn );
 	void _SetChipLights( u32 uStart, u32 uEnd, LightColor_e eColor );
 	void _SetButtonLights( u32 uStart, u32 uEnd, LightColor_e eColor );
 	void _SetMonitor( BOOL bOn );

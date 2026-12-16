@@ -2377,7 +2377,9 @@ BOOL CDoorEntity::LiftPathBlockedCallback(CFWorldTracker *pTracker, FVisVolume_t
 		//
 		// Is that bot blocking my way
 		//
-		if (pBot->GetStickyEntity() != s_pCollLift)
+		// A bot that stood on the lift in the last 2 s and is not below where it stood does not block the
+		// lift (see CBot::IsRidingEntity).
+		if (!pBot->IsRidingEntity( s_pCollLift, 2.0f ))
 		{
 			CFVec3A LiftPos_WS = s_pCollLift->GetBoundingSphere_WS().m_Pos;
 			CFVec3A DeltaToBot;

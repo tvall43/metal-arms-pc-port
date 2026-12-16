@@ -22,11 +22,9 @@
 #include "fang.h"
 #include "fcamera.h"
 
-#if FANG_PRODUCTION_BUILD
-	#define CAM_DEBUG_ENABLE	FALSE
-#else
-	#define CAM_DEBUG_ENABLE	TRUE
-#endif
+// The free debug camera stays off in every build, as in the retail game. In a build with it on, player 0
+// turns it on with both fire buttons held and select-secondary pressed (gamecam.cpp, _CheckForEnterDebugMode).
+#define CAM_DEBUG_ENABLE	FALSE
 
 #if CAM_DEBUG_ENABLE
 

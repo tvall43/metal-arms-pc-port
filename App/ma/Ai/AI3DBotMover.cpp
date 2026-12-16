@@ -1,3 +1,4 @@
+#include <math.h>
 #include "fang.h"
 #include "floop.h"
 #include "AI3DBotMover.h"
@@ -1130,6 +1131,9 @@ void CAI3DBotMover::DoStuckWork(void)
 
 void CAI3DBotMover::EndFrame(void)
 {
+	// The previous forces fade by a factor of 0.8 in each 1/60 s, one frame at the Xbox frame rate.
+	const f32 fPreviousForceFade = powf( 0.8f, FLoop_fPreviousLoopSecs * 60.0f );
+
 	if (m_pBot->m_Velocity_WS.MagSq() >= kfEssentiallyStoppedSpeed)
 	{  //moving
 		m_nRoomId = airooms_FindRoomID(GetLoc());
@@ -1154,7 +1158,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afYawForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afYawForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afYawForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -1168,7 +1172,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afPitchForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afPitchForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afPitchForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -1182,7 +1186,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDXForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDXForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDXForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -1196,7 +1200,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDYForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDYForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDYForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -1210,7 +1214,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDZForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDZForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDZForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{

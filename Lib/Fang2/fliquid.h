@@ -201,6 +201,7 @@ FCLASS_ALIGN_PREFIX class CFLiquidVolume
 		f32 m_fGlowScale;
 		
 		f32 m_fdT_Add;
+		f32 m_fWaveStepSecs;
 		
 		CFVec2 m_vCurrent;
 		CFVec2 m_vScroll;
@@ -222,6 +223,7 @@ FCLASS_ALIGN_PREFIX class CFLiquidVolume
 		void DoRain(f32 fdT);
 		void DoCurrent(f32 fdT);
 		void DoWaves();
+		void StepWaves( f32 fdT );
 		void RestoreDrag();
 		BOOL InCurCollisionList(f32 fX, f32 fZ, u32 nFrame);
 

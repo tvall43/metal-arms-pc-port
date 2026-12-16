@@ -739,9 +739,19 @@ static BOOL _FormPathName( char **ppDestPathName, cchar *psResType, cchar *pszRe
 
 	fclib_strcat( pszPathName, pszResName );
 
+	// Some retail data names a resource with its extension, such as the texture "tedm_rust.tga" of a
+	// liquid. The name gets the extension only when it does not already end with it, so that texture is
+	// not looked up as "tedm_rust.tga.tga".
 	if( pszExtension[0] ) {
-		fclib_strcat( pszPathName, "." );
-		fclib_strcat( pszPathName, pszExtension );
+		const u32 nNameLen = (u32)fclib_strlen( pszResName );
+		const u32 nExtLen = (u32)fclib_strlen( pszExtension );
+		const BOOL bHasExtension = ( nNameLen > nExtLen + 1 ) && ( pszResName[nNameLen - nExtLen - 1] == '.' )
+			&& !fclib_stricmp( &pszResName[nNameLen - nExtLen], pszExtension );
+
+		if( !bHasExtension ) {
+			fclib_strcat( pszPathName, "." );
+			fclib_strcat( pszPathName, pszExtension );
+		}
 	}
 
 	*ppDestPathName = pszPathName;

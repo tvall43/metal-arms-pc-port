@@ -457,6 +457,9 @@ public:
 //----------------------------------------------------------------------------------------------------------------------------------
 private:
 
+	// The full m_fNormIntensity of the form that _Work deals now. Rumble and the AI hearing radius use it (see _Work).
+	f32 m_fLevelNormIntensity;
+
 	BOOL _PrepareForSubmission( f32 fDuration );
 
 	BOOL _Work( void );

@@ -392,6 +392,7 @@ static u32  _nScreenHeight		= 480;
 static u32  _nColorBits			= 32;
 static BOOL _bFullscreen		= FALSE;
 static u32  _nMSAA				= 0;	//R139: requested sample count, 0=off
+static s32  _nFrameRateCap		= 60;	// frames per second while the governor is off, 0 = no limit
 
 // Control identifiers.
 #define _ID_MASTEREDIT		1000
@@ -603,6 +604,9 @@ static void _LoadConfig( void )
 		_nMSAA = (u32)nMSAA;
 		FDX8Vid_nRequestedMSAA = _nMSAA;
 	}
+	// The game logic was tuned for the 60 fps of the Xbox, so that is the default.
+	_nFrameRateCap = oSettings.ReadCustomInt( "Video", "FrameRateCap", 60 );
+	if( _nFrameRateCap < 0 ) _nFrameRateCap = 0;
 	_bLogFileEnabled = oSettings.ReadCustomInt( "Debug", "LogFile", _LOGFILE_DEFAULT ) ? TRUE : FALSE;
 	//R62: the R45-R61 invisibility-hunt probes are opt-in (see ma_winDlg.cpp).
 	FWin_bTEMPDebugProbes = oSettings.ReadCustomInt( "Debug", "TempProbes", 0 ) ? TRUE : FALSE;
@@ -713,6 +717,7 @@ static void _SaveConfig( void )
 	oSettings.WriteCustomInt( "Video", "ColorBits", _nColorBits );
 	oSettings.WriteCustomInt( "Video", "Fullscreen", _bFullscreen ? 1 : 0 );
 	oSettings.WriteCustomInt( "Video", "MSAA", (int)_nMSAA );
+	oSettings.WriteCustomInt( "Video", "FrameRateCap", (int)_nFrameRateCap );
 	if( _bDevMode ) {
 		oSettings.WriteCustomInt( "Debug", "LogFile", _bLogFileEnabled ? 1 : 0 );
 		oSettings.WriteCustomInt( "Debug", "TempProbes", FWin_bTEMPDebugProbes ? 1 : 0 );
@@ -1387,6 +1392,7 @@ static BOOL _RunGame( void )
 	_Trace( "[ma] video       : %ux%u %u-bit %s\n", _nScreenWidth, _nScreenHeight, _nColorBits,
 		_bFullscreen ? "fullscreen" : "windowed" );
 	_Trace( "[ma] video MSAA  : %u (0=off)\n", _nMSAA );
+	_Trace( "[ma] frame cap   : %d fps (0=off)\n", (int)_nFrameRateCap );
 
 	fang_Init();
 	_Trace( "[ma] fang_Init done\n" );
@@ -1516,7 +1522,7 @@ static BOOL _RunGame( void )
 	pVidWin->nIconIDI			= 0;
 	pVidWin->bAllowPowerSuspend	= TRUE;
 	pVidWin->pFcnSuspend		= NULL;
-	strcpy( pVidWin->szWindowTitle, "Mettle Arms" );
+	strcpy( pVidWin->szWindowTitle, "Metal Arms: Glitch in the System" );
 
 	// PC port: retail mode unless -dev/autorun asked for the development shell.
 	// Sets Gameloop_bRetailMode + Fang_bDevOverlays before the game thread
@@ -1525,6 +1531,7 @@ static BOOL _RunGame( void )
 	_Trace( "[ma] mode       : %s\n", _bDevMode ? "development (-dev)" : "retail" );
 
 
+	floop_SetFrameRateCap( (f32)_nFrameRateCap );
 	_Trace( "[ma] calling gameloop_Start...\n" );
 	const BOOL bStarted = gameloop_Start( &GameloopParms );
 	_Trace( "[ma] gameloop_Start returned %d\n", bStarted );

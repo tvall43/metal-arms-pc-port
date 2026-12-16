@@ -371,6 +371,24 @@ BOOL CFVerlet::CheckPointLoad( void ) {
 }
 
 
+void CFVerlet::RefreshWires( void ) {
+	FASSERT( IsCreated() );
+
+	for( u32 i=0; i<m_nTackCount; i++ ) {
+		CFVerletTack *pTack = m_pTackArray + i;
+
+		if( pTack->m_pWire ) {
+			CFWire::ReturnToFreePool( pTack->m_pWire );
+			pTack->m_pWire = NULL;
+		}
+
+		if( m_pNetMaster->m_nNetInScopeCount ) {
+			pTack->_UpdateTackWire();
+		}
+	}
+}
+
+
 void CFVerlet::EnableExplodeFunctionality( BOOL bCanExplode ) {
 	FASSERT( IsCreated() );
 

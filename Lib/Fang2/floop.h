@@ -109,6 +109,11 @@ extern BOOL floop_IsFixedLoopTimeModeEnabled( void );
 extern BOOL floop_EnableGovernor( BOOL bEnable );
 extern BOOL floop_IsGovernorEnabled( void );
 
+// Limits the frame rate while the governor is off. A value of 0 or less means no limit. Returns the
+// previous limit in frames per second.
+extern f32 floop_SetFrameRateCap( f32 fFramesPerSec );
+extern f32 floop_GetFrameRateCap( void );
+
 
 
 #endif

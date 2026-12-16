@@ -1185,6 +1185,50 @@ BOOL wpr_system_AreWrappersReadyToUse( void ) {
 	return _bSystemOK;
 }
 
+// The level complete screen plays the music of the front end, because the music stream of the level ends with the
+// level. An in-game _Init does not load the "music" table of wrappers$, so this function reads it.
+BOOL wpr_system_StartWrapperMusic( void ) {
+	FGameDataFileHandle_t hFile;
+	FGameDataTableHandle_t hTable;
+	FGameData_VarType_e nDataType;
+	FMemFrame_t hMemFrame;
+	cchar *pszText;
+
+	if( _pAudioStream ) {
+		return TRUE;
+	}
+
+	hMemFrame = fmem_GetFrame();
+	hFile = fgamedata_LoadFileToFMem( _pszCSVFilename );
+	if( hFile != FGAMEDATA_INVALID_FILE_HANDLE ) {
+		hTable = fgamedata_GetFirstTableHandle( hFile, _pszMusicTableName );
+		if( hTable != FGAMEDATA_INVALID_TABLE_HANDLE ) {
+			pszText = (cchar *)fgamedata_GetPtrToFieldData( hTable, 0, nDataType );
+			if( pszText ) {
+				_pAudioStream = CFAudioStream::Create( pszText );
+			}
+		}
+	}
+	fmem_ReleaseFrame( hMemFrame );
+
+	return ( _pAudioStream != NULL );
+}
+
+// A stream can play only after it has opened, so the front end starts its music from the work function, as this does.
+void wpr_system_WrapperMusicWork( void ) {
+	if( _pAudioStream && _pAudioStream->GetState() == FAUDIO_STREAM_STATE_STOPPED ) {
+		_pAudioStream->SetVolume( _MENU_MUSIC_VOLUME );
+		_pAudioStream->Play( 0 );
+	}
+}
+
+void wpr_system_StopWrapperMusic( void ) {
+	if( _pAudioStream ) {
+		_pAudioStream->Destroy();
+		_pAudioStream = NULL;
+	}
+}
+
 BOOL wpr_system_InitInGame( void ) {
 	_bInGame = TRUE;
 

@@ -21,6 +21,7 @@
 
 #if FANG_PLATFORM_WIN		 //pgm. If you need to include mfc files, it is best to do it nearest the top of the file if possible.
 	#include "mfc.h"    // compat shim for the MFC CWinThread
+	#include <mmsystem.h>   // timeBeginPeriod(1) for the frame-rate cap wait
 #else
 	#include <xtl.h>
 #endif
@@ -153,6 +154,7 @@ static volatile f32 _fScaledBaseTicksPerFrame;
 static volatile BOOL _bFixedLoopTimeMode;
 static volatile BOOL _bGovernFrameRate;
 static volatile BOOL _bResetMode;
+static volatile f32 _fFrameRateCap = 0.0f;	// [Video] FrameRateCap while the governor is off, 0 = no limit
 
 #if FANG_PLATFORM_WIN
 	static BOOL _bLoopSecsTimerRunning;
@@ -361,6 +363,28 @@ BOOL floop_IsGovernorEnabled( void ) {
 	return _bGovernFrameRate;
 }
 
+f32 floop_SetFrameRateCap( f32 fFramesPerSec ) {
+	f32 fPrevVal = _fFrameRateCap;
+
+	_fFrameRateCap = ( fFramesPerSec > 0.0f ) ? fFramesPerSec : 0.0f;
+
+	return fPrevVal;
+}
+
+f32 floop_GetFrameRateCap( void ) {
+	return _fFrameRateCap;
+}
+
+// The shortest time that one frame may take: the target of the governor while it is on, otherwise
+// the frame rate cap. 0 means no limit.
+static f32 _FrameSecsLimit( void ) {
+	if( _bGovernFrameRate ) {
+		return _fTargetSecsPerFrame;
+	}
+
+	return ( _fFrameRateCap > 0.0f ) ? ( 1.0f / _fFrameRateCap ) : 0.0f;
+}
+
 void floop_Reset( void ) {
 	FASSERT( _bModuleInitialized );
 
@@ -408,6 +432,14 @@ BOOL floop_InstallGameloop( FLoopInit_t *pFcnInit, FLoopMain_t *pFcnMain, FLoopT
 	FASSERT( _bModuleInitialized );
 
 	floop_UninstallGameloop();
+
+	// Sleep( 1 ) in the frame wait needs a timer period of 1 ms. With the default period of about
+	// 15.6 ms each sleep would make a capped frame too long.
+	static BOOL _bTimerPeriodSet = FALSE;
+	if( !_bTimerPeriodSet ) {
+		timeBeginPeriod( 1 );
+		_bTimerPeriodSet = TRUE;
+	}
 
 	_bFixedLoopTimeMode = FALSE;
 	_bGovernFrameRate = FALSE;
@@ -736,15 +768,24 @@ BOOL CGameThread::_ExecOneLoop( void ) {
 			ffile_Work();
 			faudio_Work();
 
-			if( _bGovernFrameRate ) {
+			f32 fLimitSecs = _FrameSecsLimit();
+			if( fLimitSecs > 0.0f ) {
 				nCurrentClockTicks = ftimer_Clock_GetTicks();
 				fFrameSecs = (f32)(nCurrentClockTicks - _nGovernTimerStartTicks) * FTimer_fClockPeriod;
 
-				fWaitSecs = _fTargetSecsPerFrame - fFrameSecs;
+				fWaitSecs = fLimitSecs - fFrameSecs;
 
 				if( fWaitSecs > 0.0f ) {
+					f32 fWaitedSecs;
+
+					// The loop sleeps while more than 2 ms remain, because a sleep can end late, and
+					// spins for the rest.
 					WaitTimer.Reset();
-					while( !_bGameThreadKillRequest && WaitTimer.SampleSeconds()<fWaitSecs );
+					while( !_bGameThreadKillRequest && ( fWaitedSecs = WaitTimer.SampleSeconds() ) < fWaitSecs ) {
+						if( ( fWaitSecs - fWaitedSecs ) > 0.002f ) {
+							Sleep( 1 );
+						}
+					}
 				}
 			}
 
@@ -956,14 +997,24 @@ BOOL floop_InstallGameloop( FLoopInit_t *pFcnInit, FLoopMain_t *pFcnMain, FLoopT
 				fpadio_ApplyAllForcefeedbacks();
 			}
 
-			// Govern frame rate...
-			if( _bGovernFrameRate ) {
-				fFrameSecs = GovernTimer.SampleSeconds();
-				fWaitSecs = _fTargetSecsPerFrame - fFrameSecs;
+			// Govern frame rate, or hold it to the frame rate cap...
+			{
+				f32 fLimitSecs = _FrameSecsLimit(), fWaitedSecs;
 
-				if( fWaitSecs > 0.0f ) {
-					WaitTimer.Reset();
-					while( WaitTimer.SampleSeconds() < fWaitSecs );
+				if( fLimitSecs > 0.0f ) {
+					fFrameSecs = GovernTimer.SampleSeconds();
+					fWaitSecs = fLimitSecs - fFrameSecs;
+
+					if( fWaitSecs > 0.0f ) {
+						// The loop sleeps while more than 2 ms remain, because a sleep can end late, and
+						// spins for the rest.
+						WaitTimer.Reset();
+						while( ( fWaitedSecs = WaitTimer.SampleSeconds() ) < fWaitSecs ) {
+							if( ( fWaitSecs - fWaitedSecs ) > 0.002f ) {
+								Sleep( 1 );
+							}
+						}
+					}
 				}
 
 				GovernTimer.Reset();

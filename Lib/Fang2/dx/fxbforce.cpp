@@ -549,7 +549,10 @@ void fforce_Work( void ) {
 							}
 						}
 
-						_aaafUnitAccumulatedVibe[nDomain][j][ pEnv->nMotorType ] += fUnitIntensity;
+						// An envelope that ended just now has no motor anymore (_MOTOR_TYPE_COUNT).
+						if( pEnv->nMotorType != _MOTOR_TYPE_COUNT ) {
+							_aaafUnitAccumulatedVibe[nDomain][j][ pEnv->nMotorType ] += fUnitIntensity;
+						}
 
 						pEnv->fProgressSecs += FLoop_bGamePaused ? FLoop_fRealPreviousLoopSecs : FLoop_fPreviousLoopSecs;
 

@@ -35,6 +35,11 @@ extern BOOL wpr_system_AreWrappersReadyToUse( void );
 
 extern BOOL wpr_system_InitInGame( void );
 
+// The front end music (the "music" table of wrappers$, MA_Theme) for a screen outside the front end.
+extern BOOL wpr_system_StartWrapperMusic( void );
+extern void wpr_system_WrapperMusicWork( void );
+extern void wpr_system_StopWrapperMusic( void );
+
 extern void wpr_system_Start( BOOL bBootup );
 extern void wpr_system_End( void );
 

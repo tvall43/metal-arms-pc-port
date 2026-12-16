@@ -585,6 +585,10 @@ public:
 	FINLINE BOOL IsTripwireArmed( void ) const { return m_pTripwire ? m_nEntityFlags & ENTITY_FLAG_TRIPWIRE_ARMED : FALSE; }
 	void ArmTripwire( BOOL bArm );
 
+	// TRUE when Point_WS is inside this tripwire. It uses the shape test that gives the tripwire its enter
+	// events, but it sends no event.
+	FINLINE BOOL TripwireContainsPoint( const CFVec3A &Point_WS ) { return IsTripwire() && ( TripwireCollisionTest( &Point_WS, &Point_WS ) & TRIPWIRE_COLLFLAG_NEWPOS_INSIDE ); }
+
 	FINLINE CFSphereA *TripwireBoundingSphere_WS( void ) const;
 	void SetTripwireBoundingSphere_MS( const CFSphereA *pSphere_MS );
 

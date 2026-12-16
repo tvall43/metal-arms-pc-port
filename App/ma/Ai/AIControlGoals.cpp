@@ -142,12 +142,28 @@ f32 CAIControlGoals::AddSampleAndGetAverage(f32 fNewSample, f32* paSampleHistory
 
 void CAIControlGoals::ApplyGoals(void)
 {
-	m_afSampleTimes[m_nCurSample] = FLoop_fPreviousLoopSecs;
-	m_nNumSamples++;
-	if (m_nNumSamples > NUM_SAMPLES_TO_AVG)
+	// The goals are averaged over NUM_SAMPLES_TO_AVG samples, which was tuned with one sample per frame at
+	// 60 fps, the Xbox frame rate. A frame starts a new sample unless the newest sample is closer to 1/60 s
+	// with this frame in it than without it. Then it adds its time to the newest sample and gives it the
+	// goal of this frame. So above 60 fps each sample covers 1/60 s to within half a frame, and at 60 fps or
+	// less each frame has its own sample as before. The goal of a frame is now in the average of that same
+	// frame: before, the frame time and the goal went into neighbouring samples.
+	if (m_nNumSamples == 0)
 	{
-		m_nNumSamples = NUM_SAMPLES_TO_AVG;
+		m_nCurSample = 0;
+		m_nNumSamples = 1;
+		m_afSampleTimes[0] = 0.0f;
 	}
+	else if (m_afSampleTimes[m_nCurSample] + 0.5f * FLoop_fPreviousLoopSecs >= (1.0f / 60.0f))
+	{
+		m_nCurSample = (m_nCurSample + 1) % NUM_SAMPLES_TO_AVG;
+		if (m_nNumSamples < NUM_SAMPLES_TO_AVG)
+		{
+			m_nNumSamples++;
+		}
+		m_afSampleTimes[m_nCurSample] = 0.0f;
+	}
+	m_afSampleTimes[m_nCurSample] += FLoop_fPreviousLoopSecs;
 
 	m_fOoSampleTimeTotal = 0.0f;
 	for (s32 i = 0; i < m_nNumSamples; i++)
@@ -162,8 +178,6 @@ void CAIControlGoals::ApplyGoals(void)
 	{
 		m_fOoSampleTimeTotal = 0.01f;
 	}
-	m_nCurSample++;
-	m_nCurSample&=7;
 
 	m_Controls.m_XlatNormSpeedXZ_WS.x = AddSampleAndGetAverage(m_fDXGoal, m_afDXAvg);
 	m_Controls.m_XlatNormSpeedXZ_WS.z = AddSampleAndGetAverage(m_fDZGoal, m_afDZAvg);

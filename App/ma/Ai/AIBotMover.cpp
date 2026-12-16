@@ -1,3 +1,4 @@
+#include <math.h>
 #include "fang.h"
 #include "floop.h"
 #include "AiBotMover.h"
@@ -2588,6 +2589,9 @@ void CAIBotMover::_DoStuckWork(void)
 
 void CAIBotMover::EndFrame(void)
 {
+	// The previous forces fade by a factor of 0.8 in each 1/60 s, one frame at the Xbox frame rate.
+	const f32 fPreviousForceFade = powf( 0.8f, FLoop_fPreviousLoopSecs * 60.0f );
+
 	if (m_pBot->m_Velocity_WS.MagSq() >= kfEssentiallyStoppedSpeed)
 	{  //moving
 		m_nRoomId = airooms_FindRoomID(GetLoc());
@@ -2624,7 +2628,7 @@ void CAIBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afRotForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afRotForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afRotForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -2637,7 +2641,7 @@ void CAIBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDXForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDXForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDXForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -2650,7 +2654,7 @@ void CAIBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDZForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDZForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDZForce[FORCETYPE_PREVIOUS] *= fPreviousForceFade;
 	}
 	else
 	{
@@ -2815,7 +2819,8 @@ void CAIHoverBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDYForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDYForce[FORCETYPE_PREVIOUS] -= 0.15f;
+		// The previous vertical force drops by 0.15 in each 1/60 s, one frame at the Xbox frame rate.
+		m_afDYForce[FORCETYPE_PREVIOUS] -= 0.15f * 60.0f * FLoop_fPreviousLoopSecs;
 		FMATH_CLAMPMIN(m_afDYForce[FORCETYPE_PREVIOUS], -1.0f);
 	}
 	else

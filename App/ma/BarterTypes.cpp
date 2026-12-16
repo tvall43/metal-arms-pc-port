@@ -16,6 +16,7 @@
 // -------- ----------  --------------------------------------------------------------
 // 09/03/02 Link        Created.
 //////////////////////////////////////////////////////////////////////////////////////
+#include <math.h>
 #include "fang.h"
 #include "BarterTypes.h"
 
@@ -878,7 +879,8 @@ void CBarterItemInst::Work()
 		m_fTimer += FLoop_fPreviousLoopSecs;
 		
 		f32 fAngle = fmath_Sin( m_fTimer * SELECTED_ITEM_YAW_FREQ );
-		m_fAngle = FMATH_FPOT( 0.35f, m_fAngle, fAngle );
+		// The angle moves 35 percent of the way to its target in each 1/60 s, one frame at the Xbox frame rate.
+		m_fAngle = FMATH_FPOT( 1.0f - powf( 0.65f, FLoop_fPreviousLoopSecs * 60.0f ), m_fAngle, fAngle );
 
 		CFMtx43A mtxRotate = CFMtx43A::m_IdentityMtx;
 		vNegativeScaledBoundSpherePos.Mul(m_pWorldMesh->m_BoundSphere_MS.m_Pos,-fScale);
@@ -956,7 +958,8 @@ void CBarterItemInst::Work()
 	else if( m_fTimer > 0.0f ) 
 	{
 		// quickly animate to zero rot
-		m_fAngle *= 0.85f;
+		// The angle shrinks by a factor of 0.85 in each 1/60 s, one frame at the Xbox frame rate.
+		m_fAngle *= powf( 0.85f, FLoop_fPreviousLoopSecs * 60.0f );
 		if( m_fAngle >= -0.01f && m_fAngle <= 0.01f ) 
 		{
 			m_fAngle = 0.0f;

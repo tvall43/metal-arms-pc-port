@@ -556,6 +556,7 @@ protected:
 		BOTFLAG2_CONSOLE_POSSESSED			= 0x00002000,	// TRUE if this bot is being possessed via a console
 		BOTFLAG2_NO_POSSESSION_EXIT			= 0x00004000,	// TRUE if player cannot exit this bot after possessing it
 		BOTFLAG2_BABBLE						= 0x00008000,	// TRUE if the bot should babble (distorted voice) all the time
+		BOTFLAG2_NO_VELOCITY_IMPULSES		= 0x00100000,	// TRUE if HandleVelocityImpulses drops the impulses of this bot. CBotZom, CBotMozer and CVehicle apply impulses without it.
 
 		BOTFLAG2_NONE						= 0x00000000
 	};
@@ -1441,6 +1442,9 @@ protected:
 	CFVec3A m_LastStickyEntityPos;			// This is the last position of the entity I'm sticking to (meaningless if m_pStickyEntity=NULL)
 	CEntity *m_pStickyEntity;				// This is a thing that I stick to and move with automatically
 	cchar *m_pszStickyEntityBoneName;		// This the name on the thing that I stick to and move with automatically
+	CEntity *m_pRecentStickyEntity;			// The last entity I stood on. It stays set after a jump lets go of it (see IsRidingEntity)
+	u64 m_nRecentStickyLoopTicks;			// FLoop_nTotalLoopTicks when I last stood on m_pRecentStickyEntity
+	f32 m_fRecentStickyHeight;				// My height above the origin of m_pRecentStickyEntity when I last stood on it
 
 
 	// Animation:
@@ -1956,6 +1960,7 @@ public:
 	FINLINE void SetStickModifier_MS( const CFVec3A *pStick_MS ) { FASSERT( IsCreated() ); m_pStickModifier_MS = pStick_MS; }
 
 	FINLINE CEntity *GetStickyEntity( void ) const { FASSERT( IsCreated() ); return m_pStickyEntity; }
+	BOOL IsRidingEntity( const CEntity *pEntity, f32 fGraceSecs ) const;
 
 	BOOL EyesDamaged( void ) const;
 	BOOL EyesDestroyed( void ) const;
@@ -2505,6 +2510,7 @@ public:
 		BOT_BUILDER_CLASS_CAN_BE_RECRUITED				= 0x00000004,	// This class of bots can be recruited
 		BOT_BUILDER_DPORT_NOT_NEEDED_FOR_RECRUITMENT	= 0x00000008,	// If TRUE, this bot class does not require a data port to be recruited
 		BOT_BUILDER_SHOWS_UP_ON_RADAR					= 0x00000010,	// TRUE if this bot is to show up on Glitch's radar
+		BOT_BUILDER_NO_VELOCITY_IMPULSES				= 0x00000020,	// TRUE if HandleVelocityImpulses must drop the impulses of this bot
 
 		BOT_BUILDER_FLAG_NONE							= 0x00000000
 	};

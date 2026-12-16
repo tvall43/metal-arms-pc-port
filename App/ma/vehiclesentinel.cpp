@@ -1990,19 +1990,6 @@ void CVehicleSentinel::MoveVehicle( void )
 			m_eSentinelState = VEHICLESENTINEL_STATE_START_UPSIDE_DOWN;
 		}
 	}
-#if !FANG_PRODUCTION_BUILD
-	else
-	{
-		// allow driver to "jump" the vehicle
-		CFVec3A vForce, vPoint;
-		vPoint.Set( 0.0f, 0.0f, 0.0f );
-//		vPoint.Set( m_MtxToWorld.m_vRight );
-//		vPoint.Mul( 4.0f );
-
-		vForce.Set( 0.0f, m_bControls_Jump * _JUMP_FORCE, 0.0f );
-		m_PhysObj.ApplyForce( &vForce, &vPoint );
-	}
-#endif
 
 	if( !SmoothContact() )
 	{

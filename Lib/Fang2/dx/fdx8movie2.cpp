@@ -28,9 +28,11 @@
 #include "fclib.h"
 #include "fDataStreaming.h"
 #include "pc_mods.h"
+#include "faudio.h"
 
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // LOCAL DEFINES
@@ -389,6 +391,9 @@ void fmovie2_Play( cchar *pszFileName, f32 fVolume, cu32 uPlayFlags ) {
 	//last thing to do is set the volume (clamp it to valid ranges first)...
 	FMATH_CLAMPMIN( fVolume, 0.0f );
 	FMATH_CLAMPMAX( fVolume, 1.0f );
+	// The music volume setting scales movie sound as it scales a music stream. fdx8audio maps a unit volume v to
+	// 25 * log10( v ) dB, which is an amplitude of v^1.25, and Bink volume is an amplitude.
+	fVolume *= powf( FAudio_fMasterMusicUnitVol, 1.25f );
 	BinkSetVolume( _hBink, 0, (s32) ( fVolume * 32768 ) ); //Bink volume ranges from 0 to 32768
 
 	//SUCCESS!

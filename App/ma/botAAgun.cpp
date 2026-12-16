@@ -16,6 +16,7 @@
 // -------- ----------  --------------------------------------------------------------
 // 3/14/03 Starich       Created.
 //////////////////////////////////////////////////////////////////////////////////////
+#include <math.h>
 #include "fang.h"
 #include "botAAgun.h"
 #include "fanim.h"
@@ -817,7 +818,8 @@ void CBotAAGun::_YawPitchWork( f32 fControllerX, f32 fControllerY ) {
 
 	if( bAngleChanged ) {
 		// since we moved don't wait so long before spawning another flak burst
-		m_fSecsTillNextFlakFx *= 0.9f;
+		// The wait shrinks by a factor of 0.9 in each 1/60 s, one frame at the Xbox frame rate.
+		m_fSecsTillNextFlakFx *= powf( 0.9f, FLoop_fPreviousLoopSecs * 60.0f );
 
 		if( m_pRotSoundEmitter == NULL ) {
 			m_pRotSoundEmitter = AllocAndPlaySound( m_BotInfo_AAGun.pRotateTuret );

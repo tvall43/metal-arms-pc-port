@@ -56,6 +56,11 @@ set(CMAKE_C_STANDARD 99)
 
 add_compile_options(
   -fpermissive                        # 2003 MSVC code; downgrade what we can
+  # GCC 16 at -O2 or -O3 builds an exe that crashes in fworld_CreateGameObjects
+  # while the first world loads, and this flag removes the crash. The code was
+  # written for MSVC and reads values through pointers of another type, such as
+  # *(u32 *)&f in fmath_Fcheck. (Ported from the fork's #20.)
+  -fno-strict-aliasing
   -Wno-deprecated-declarations
   -Wno-unused-variable
   -Wno-unused-but-set-variable

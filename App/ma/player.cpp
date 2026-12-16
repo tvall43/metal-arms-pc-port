@@ -489,6 +489,11 @@ void CPlayer::UninitLevel( Level_e nLevel, BOOL bLevelCompleted ) {
 	faudio_SetMusicMasterVol( m_fStartOfLevelMusicVol );
 	faudio_SetSfxMasterVol( m_fStartOfLevelSfxVol );	
 
+	// The Coliseum sets m_pInvSave when its fight is won, and the save above uses it only when a campaign
+	// level completes, not on a replay or a quit. A pointer left set would give the next completed level the
+	// inventory from the Coliseum, so it is cleared at every level end.
+	m_pInvSave = NULL;
+
 	// at this point, there are no more valid players, set the count to 0
 	m_nPlayerCount = 0;
 }

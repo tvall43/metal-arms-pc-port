@@ -123,7 +123,11 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.nMesh_MaxCollSpheres = 100;
 
 	// Coll:
-	Fang_ConfigDefs.nColl_MaxImpacts = 250;
+	// The original 250 is too small for the retail levels: another PC port logged "exceeded limit by 25
+	// impacts" in the mines, and a full buffer drops the rest of the collision results. The decal code
+	// reads the size too: it now culls and clips up to 999 triangles where it gave up at 250, and its own
+	// limit of 200 triangles still bounds its scratch buffer.
+	Fang_ConfigDefs.nColl_MaxImpacts = 1000;
 
 	// Xfm:
 	Fang_ConfigDefs.nXfm_MaxModelStackXfms = 10;

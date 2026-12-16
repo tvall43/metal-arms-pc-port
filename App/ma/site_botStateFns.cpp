@@ -30,6 +30,7 @@
 #include "vehicle.h"
 #include "MiscDraw.h"
 #include "sas_user.h"
+#include "framerate60.h"
 
 #define	REACHEDGOAL_YAWSIN 0.018f
 // My choice is that all access to m_eSiteWeaponState are via this call
@@ -696,12 +697,12 @@ void CBotSiteWeapon::_ai_defending(void)
 	{
 		if (m_pData->m_fTimeSinceStateChanged <= m_fDefendingTime)
 		{
-			if (fmath_RandomChance(.15f))
+			if (fmath_RandomChance(framerate60_Chance(.15f)))
 			{
 				m_fControls_Fire1=1.0f;
 			}
 
-			if (m_bAimRockets && fmath_RandomChance(.33f))
+			if (m_bAimRockets && fmath_RandomChance(framerate60_Chance(.33f)))
 			{
 				m_fControls_Fire2=1.0f;	
 			}

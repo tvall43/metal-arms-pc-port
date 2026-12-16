@@ -105,6 +105,7 @@ CFLiquidVolume::CFLiquidVolume( void )
 	m_fGeoDraw = 100.0f;
 	
 	m_fdT_Add = 0.0f;
+	m_fWaveStepSecs = 0.0f;
 	m_fGlowScale = 1.0f;
 	
 	m_vScroll = CFVec2(0,0);
@@ -838,7 +839,6 @@ void CFLiquidVolume::Work()
 			HandleCollisions();
 		}
 	
-		u32 nX, nY;
 		f32 fdT = FLoop_fPreviousLoopSecs;
 		
 		if (fdT > 0.034f) { fdT = 0.034f; }
@@ -857,89 +857,18 @@ void CFLiquidVolume::Work()
 			DoCurrent(fdT);
 		}
 		
-		f32 fA = (fCdivH*fdT); fA *= fA;
-		f32 fB = 2.0f - 4.0f*fA;
-
-		u32 nYOffs0, nYOffsm1, nYOffsp1;
-		f32 LV_GRID_MAXY = LV_GRID_SIZE*(LV_GRID_SIZE-1);
-
-		if (m_bProcedural)
-		{
-			nYOffs0 = 0;
-			nYOffsm1 = (LV_GRID_SIZE-1)*LV_GRID_SIZE;
-			nYOffsp1 = nYOffs0 + LV_GRID_SIZE;
-
-			u32 nXm1, nXp1;
-
-			for (nY=0; nY<LV_GRID_SIZE; nY++)
-			{
-				for (nX=0; nX<LV_GRID_SIZE; nX++)
-				{
-					nXm1 = (nX==0)?(LV_GRID_SIZE-1):(nX-1);
-					nXp1 = (nX==LV_GRID_SIZE-1)?(0):(nX+1);
-
-					m_pData->m_pZn[nX+nYOffs0] = fA*( m_pData->m_pZc[nXm1+nYOffs0] + m_pData->m_pZc[nXp1+nYOffs0] +
-						m_pData->m_pZc[nX+nYOffsm1] + m_pData->m_pZc[nX+nYOffsp1]) + fB*m_pData->m_pZc[nX+nYOffs0] - m_pData->m_pZn[nX+nYOffs0];
-						
-					m_pData->m_pZn[nX+nYOffs0] *= _u8_f32[ m_pData->m_aD[nX+nYOffs0] ];
-				}
-				nYOffs0 += LV_GRID_SIZE;
-				nYOffsm1 += LV_GRID_SIZE;
-				nYOffsp1 += LV_GRID_SIZE;
-
-				if (nYOffsp1 > LV_GRID_MAXY)
-				{
-					nYOffsp1 = 0;
-				}
-
-				if (nYOffsm1 > LV_GRID_MAXY)
-				{
-					nYOffsm1 = 0;
-				}
-			}
+		// The wave grid damps by a fixed factor in each step, which was tuned for one step in each frame at
+		// 60 fps, the Xbox frame rate. It steps 60 times in each second of game time now, so the waves spread
+		// and fade the same at any frame rate. A frame takes a step when it brings the time owed to half a
+		// step or more, so a frame rate near 60 fps gets one step in each frame and a paused frame gets none.
+		// A frame takes at most two steps, and a longer frame drops the time it has left.
+		m_fWaveStepSecs += FLoop_fPreviousLoopSecs;
+		for( u32 nStep = 0; ( nStep < 2 ) && ( m_fWaveStepSecs >= ( 0.5f / 60.0f ) ); ++nStep ) {
+			m_fWaveStepSecs -= ( 1.0f / 60.0f );
+			StepWaves( 1.0f / 60.0f );
 		}
-		else
-		{
-			nYOffs0 = LV_GRID_SIZE;
-			nYOffsm1 = 0;
-			nYOffsp1 = nYOffs0 + LV_GRID_SIZE;
-
-			for (nY=1; nY<LV_GRID_SIZE-1; nY++)
-			{
-				for (nX=1; nX<LV_GRID_SIZE-1; nX++)
-				{
-					m_pData->m_pZn[nX+nYOffs0] = fA*( m_pData->m_pZc[nX-1+nYOffs0] + m_pData->m_pZc[nX+1+nYOffs0] +
-						m_pData->m_pZc[nX+nYOffsm1] + m_pData->m_pZc[nX+nYOffsp1]) + fB*m_pData->m_pZc[nX+nYOffs0] - m_pData->m_pZn[nX+nYOffs0];
-						
-					m_pData->m_pZn[nX+nYOffs0] *= _u8_f32[ m_pData->m_aD[nX+nYOffs0] ];
-				}
-				nYOffs0 += LV_GRID_SIZE;
-				nYOffsm1 += LV_GRID_SIZE;
-				nYOffsp1 += LV_GRID_SIZE;
-			}
-		}
-		
-		f32 *pTmp;
-		pTmp = m_pData->m_pZc;
-		m_pData->m_pZc = m_pData->m_pZn;
-		m_pData->m_pZn = pTmp;
-
-		nYOffs0 = LV_GRID_SIZE;
-		
-		for (nY=1; nY<LV_GRID_SIZE-1; nY++)
-		{
-			for (nX=1; nX<LV_GRID_SIZE-1; nX++)
-			{
-				if (m_pData->m_pZc[nX+nYOffs0] > 4.0f)
-				{
-					m_pData->m_pZc[nX+nYOffs0] = 4.0f;
-				}
-				else if (m_pData->m_pZc[nX+nYOffs0] < -4.0f)
-				{
-					m_pData->m_pZc[nX+nYOffs0] = -4.0f;
-				}
-			}
-			nYOffs0 += LV_GRID_SIZE;
+		if( m_fWaveStepSecs >= ( 0.5f / 60.0f ) ) {
+			m_fWaveStepSecs = 0.0f;
 		}
 
 		if (m_pData->m_pEMBM)
@@ -978,6 +907,96 @@ void CFLiquidVolume::Work()
 		}
 		
 		_fTime += fdT;
+	}
+}
+
+void CFLiquidVolume::StepWaves( f32 fdT )
+{
+	u32 nX, nY;
+
+	f32 fA = (fCdivH*fdT); fA *= fA;
+	f32 fB = 2.0f - 4.0f*fA;
+
+	u32 nYOffs0, nYOffsm1, nYOffsp1;
+	f32 LV_GRID_MAXY = LV_GRID_SIZE*(LV_GRID_SIZE-1);
+
+	if (m_bProcedural)
+	{
+		nYOffs0 = 0;
+		nYOffsm1 = (LV_GRID_SIZE-1)*LV_GRID_SIZE;
+		nYOffsp1 = nYOffs0 + LV_GRID_SIZE;
+
+		u32 nXm1, nXp1;
+
+		for (nY=0; nY<LV_GRID_SIZE; nY++)
+		{
+			for (nX=0; nX<LV_GRID_SIZE; nX++)
+			{
+				nXm1 = (nX==0)?(LV_GRID_SIZE-1):(nX-1);
+				nXp1 = (nX==LV_GRID_SIZE-1)?(0):(nX+1);
+
+				m_pData->m_pZn[nX+nYOffs0] = fA*( m_pData->m_pZc[nXm1+nYOffs0] + m_pData->m_pZc[nXp1+nYOffs0] +
+					m_pData->m_pZc[nX+nYOffsm1] + m_pData->m_pZc[nX+nYOffsp1]) + fB*m_pData->m_pZc[nX+nYOffs0] - m_pData->m_pZn[nX+nYOffs0];
+					
+				m_pData->m_pZn[nX+nYOffs0] *= _u8_f32[ m_pData->m_aD[nX+nYOffs0] ];
+			}
+			nYOffs0 += LV_GRID_SIZE;
+			nYOffsm1 += LV_GRID_SIZE;
+			nYOffsp1 += LV_GRID_SIZE;
+
+			if (nYOffsp1 > LV_GRID_MAXY)
+			{
+				nYOffsp1 = 0;
+			}
+
+			if (nYOffsm1 > LV_GRID_MAXY)
+			{
+				nYOffsm1 = 0;
+			}
+		}
+	}
+	else
+	{
+		nYOffs0 = LV_GRID_SIZE;
+		nYOffsm1 = 0;
+		nYOffsp1 = nYOffs0 + LV_GRID_SIZE;
+
+		for (nY=1; nY<LV_GRID_SIZE-1; nY++)
+		{
+			for (nX=1; nX<LV_GRID_SIZE-1; nX++)
+			{
+				m_pData->m_pZn[nX+nYOffs0] = fA*( m_pData->m_pZc[nX-1+nYOffs0] + m_pData->m_pZc[nX+1+nYOffs0] +
+					m_pData->m_pZc[nX+nYOffsm1] + m_pData->m_pZc[nX+nYOffsp1]) + fB*m_pData->m_pZc[nX+nYOffs0] - m_pData->m_pZn[nX+nYOffs0];
+					
+				m_pData->m_pZn[nX+nYOffs0] *= _u8_f32[ m_pData->m_aD[nX+nYOffs0] ];
+			}
+			nYOffs0 += LV_GRID_SIZE;
+			nYOffsm1 += LV_GRID_SIZE;
+			nYOffsp1 += LV_GRID_SIZE;
+		}
+	}
+	
+	f32 *pTmp;
+	pTmp = m_pData->m_pZc;
+	m_pData->m_pZc = m_pData->m_pZn;
+	m_pData->m_pZn = pTmp;
+
+	nYOffs0 = LV_GRID_SIZE;
+	
+	for (nY=1; nY<LV_GRID_SIZE-1; nY++)
+	{
+		for (nX=1; nX<LV_GRID_SIZE-1; nX++)
+		{
+			if (m_pData->m_pZc[nX+nYOffs0] > 4.0f)
+			{
+				m_pData->m_pZc[nX+nYOffs0] = 4.0f;
+			}
+			else if (m_pData->m_pZc[nX+nYOffs0] < -4.0f)
+			{
+				m_pData->m_pZc[nX+nYOffs0] = -4.0f;
+			}
+		}
+		nYOffs0 += LV_GRID_SIZE;
 	}
 }
 

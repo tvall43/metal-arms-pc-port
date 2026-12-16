@@ -680,6 +680,8 @@ void CEConsole::_ClearDataMembers( void ) {
 	m_fUnitActivateAnim = 0.0f;
 	m_fUnitLightAnim = 0.0f;
 	m_fMonitorScroll = 0.0f;
+	m_fMonitorFlickerSecs = 0.0f;
+	m_bMonitorFlickerOn = FALSE;
 	m_fMonitorEmissive = _MONITOR_MIN_EMISSIVE;
 	m_pAttractEmitter = NULL;
 }
@@ -1691,6 +1693,20 @@ _ExitWithError:
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+// The monitor flicker rolls a new on or off state once in each 1/60 s of game time, one frame at the Xbox
+// frame rate, and keeps that state in between. So the monitor flickers at the same speed, and is on for the
+// same share of the time, at any frame rate.
+BOOL CEConsole::_RollMonitorFlicker( f32 fChanceOn ) {
+	m_fMonitorFlickerSecs -= FLoop_fPreviousLoopSecs;
+	if( m_fMonitorFlickerSecs <= 0.0f ) {
+		m_fMonitorFlickerSecs += 1.0f / 60.0f;
+		FMATH_CLAMPMIN( m_fMonitorFlickerSecs, 0.0f );
+		m_bMonitorFlickerOn = fmath_RandomChance( fChanceOn );
+	}
+	return m_bMonitorFlickerOn;
+}
+
+
 void CEConsole::_UpdateLights( void ) {
 	m_fUnitLightAnim += FLoop_fPreviousLoopSecs * _LIGHT_ANIM_RATE;
 	if( m_fUnitLightAnim > 1.0f ) {
@@ -1743,7 +1759,7 @@ void CEConsole::_UpdateLights( void ) {
 
 		// flicker monitor while chip is being inserted
 		if( m_nConsoleState == CONSOLE_STATE_CHIP_INSERTING || m_nConsoleState == CONSOLE_STATE_CHIP_FLYING ) {
-			if( fmath_RandomChance( 0.2f ) ) {
+			if( _RollMonitorFlicker( 0.2f ) ) {
 				_SetMonitor( TRUE );
 				_SetMonitorStrip( TRUE );
 				m_fMonitorScroll += FLoop_fPreviousLoopSecs * _MONITOR_SCROLL_RATE;
@@ -1811,7 +1827,7 @@ void CEConsole::_UpdateLights( void ) {
 
 			if( m_nConsoleState == CONSOLE_STATE_ACTIVATING && m_fUnitActivateAnim < _SHIELD_UNIT_START ) {
 				// cause monitor to flicker to life during start of activation
-				if( fmath_RandomChance( fmath_Div( m_fUnitActivateAnim, _SHIELD_UNIT_START ) ) ) {
+				if( _RollMonitorFlicker( fmath_Div( m_fUnitActivateAnim, _SHIELD_UNIT_START ) ) ) {
 					_SetMonitor( TRUE );
 					_SetMonitorStrip( TRUE );
 				} else {

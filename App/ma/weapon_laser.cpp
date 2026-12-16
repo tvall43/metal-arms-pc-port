@@ -34,6 +34,7 @@
 #include "fcamera.h"
 #include "ItemInst.h"
 #include "LaserBeam.h"
+#include "eparticlepool.h"
 #include "fsndfx.h"
 #include "fsound.h"
 #include "Ai/AIEnviro.h"
@@ -876,6 +877,30 @@ static void _SpawnLaserOneShotParticle( FParticle_DefHandle_t hParticleDef,
 }
 
 
+// Retail 0x00140700: an emitter of the entity pool burns at the impact for fSecs and fades out.
+// The authored defs (Laser04, LsrSmoke2, LsrSmoke4) burst forever, so a plain emitter never ends.
+static void _SpawnTimedImpactParticle( FParticle_DefHandle_t hParticleDef,
+									   const FCollImpact_t *pImpact,
+									   f32 fUnitIntensity,
+									   f32 fSecs ) {
+	if( hParticleDef == FPARTICLE_INVALID_HANDLE ) {
+		return;
+	}
+
+	CEParticle *pEParticle = eparticlepool_GetEmitter();
+	if( pEParticle == NULL ) {
+		return;
+	}
+
+	CFMtx43A Mtx;
+	Mtx.UnitMtxFromUnitVec( &pImpact->UnitFaceNormal );
+	Mtx.m_vPos = pImpact->ImpactPoint;
+
+	pEParticle->StartEmission( hParticleDef, fUnitIntensity, fSecs, TRUE );
+	pEParticle->Relocate_RotXlatFromUnitMtx_WS_NewScale_WS( &Mtx, 1.0f, FALSE );
+}
+
+
 void CWeaponLaser::_TracerKilledCallback( TracerDef_t *pTracerDef, TracerKillReason_e nKillReason, const FCollImpact_t *pImpact ) {
 	// [ma] TEMP r17: which kill reasons fire at all (are tracers hitting anything?).
 	{
@@ -1082,30 +1107,17 @@ void CWeaponLaser::_TracerKilledCallback( TracerDef_t *pTracerDef, TracerKillRea
 		}
 
 		if( pCollMaterial->IsBlastDecalEnabled() ) {
-			if( UserProps.hRetailBurstAttachParticle1 ) {
-				FParticle_EmitterHandle_t hAttach = fparticle_SpawnEmitter(
-					UserProps.hRetailBurstAttachParticle1, pImpact->ImpactPoint.v3,
-					&pImpact->UnitFaceNormal.v3, 1.0f );
-				if( hAttach ) {
-					fparticle_SetDurationMultiplier( hAttach, 1.0f + 2.0f * (f32)nTier );
-				}
-			}
-			if( UserProps.hRetailBurstAttachParticle2 ) {
-				FParticle_EmitterHandle_t hAttach = fparticle_SpawnEmitter(
-					UserProps.hRetailBurstAttachParticle2, pImpact->ImpactPoint.v3,
-					&pImpact->UnitFaceNormal.v3, 1.0f );
-				if( hAttach ) {
-					fparticle_SetDurationMultiplier( hAttach, 1.0f + 4.0f * (f32)nTier );
-				}
-			}
+			_SpawnTimedImpactParticle( UserProps.hRetailBurstAttachParticle1, pImpact, fTierIntensity, 1.0f + 2.0f * fTierIntensity );
+			_SpawnTimedImpactParticle( UserProps.hRetailBurstAttachParticle2, pImpact, fTierIntensity, 1.0f + 4.0f * fTierIntensity );
 		}
 
 		if( UserProps.hRetailEndParticle ) {
 			CFVec3A vSecondaryPos = pImpact->UnitFaceNormal;
 			vSecondaryPos.Mul( 0.75f );
 			vSecondaryPos.Add( pImpact->ImpactPoint );
-			_SpawnLaserOneShotParticle( UserProps.hRetailEndParticle, vSecondaryPos.v3,
-										&pImpact->UnitFaceNormal.v3, fTierIntensity );
+			// Not a one-burst effect: Laser06 and Laser06a burst for 0.1 s and then end.
+			fparticle_SpawnEmitter( UserProps.hRetailEndParticle, vSecondaryPos.v3,
+									&pImpact->UnitFaceNormal.v3, fTierIntensity );
 		}
 	} else {
 		pCollMaterial->DrawAllDrawableParticles(
@@ -1888,7 +1900,15 @@ void CWeaponLaser::ClassHierarchyWork( void ) {
 		// Replenish the energy.
 		m_fRechargeCntDn -= FLoop_fPreviousLoopSecs;
 
-		while(m_fRechargeCntDn <= 0.0f)
+		// The loop below adds fRechargeRate to the countdown until it is above 0. A rate of 0 or less, from
+		// user properties that did not load or from the data, would never end it, so such a rate recharges
+		// nothing and the countdown stays at 0.
+		if( m_aUserProps[m_nUpgradeLevel].fRechargeRate <= 0.0f )
+		{
+			m_fRechargeCntDn = 0.0f;
+		}
+
+		while( ( m_fRechargeCntDn <= 0.0f ) && ( m_aUserProps[m_nUpgradeLevel].fRechargeRate > 0.0f ) )
 		{
 			m_fRechargeCntDn += m_aUserProps[m_nUpgradeLevel].fRechargeRate;			// JUSTIN: Get this from a CSV.
 

@@ -42,6 +42,9 @@
 #include "FQuatSLERP.h"
 #include "fresload.h"
 #include "FScriptSystem.h"
+#include "FScriptInst.h"
+#include "FScript.h"
+#include "MultiplayerMgr.h"
 #include "fverlet.h"
 #include "game.h"
 #include "difficulty.h"
@@ -1638,6 +1641,8 @@ void CMAST_BotWrapper::UninitSystem()
 
 void CMAST_BotWrapper::Work()
 {
+	CMAST_CamWrapper::BoothFallbackWork();
+
    //stuck this here since it is the only place I could find that was script related and got called every frame and wasn't in fang.
 #if !FANG_PRODUCTION_BUILD
 	u8 uControllerId = Gamepad_nDebugPortIndex;
@@ -1946,6 +1951,35 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GoalGotoPos(AMX *pAMX, cell *aParams)
 //					nWhenToStartLook,	6	//(0-100) percent of the way to goal that the bot will begin looking at hELookAt
 //					BOOL nReactions);	7	//(DISABLE_AI_REACTIONS,ENABLE_AI_REACTIONS,ENABLE_ATTACK_ON_THE_WAY)
 
+// In WEWRresrch2 the booth script sends the guard elite2 to the entity elitegoto2, which lies just inside the
+// edge of the tripwire trigger_group. The AI ends a walk when the guard is within its own radius plus a small
+// distance of the goal (CAIPathWalker::CloseEnoughXZ), so elite2 can stop outside the tripwire, and the scene
+// then waits for it forever (see CMAST_CamWrapper::BoothFallbackWork).
+// This moves the goal of elite2 to the centre of the tripwire on x and z. It keeps the height of elitegoto2,
+// because the centre of the tripwire is above the floor.
+static void _MoveBoothGuardGoalIntoTripwire( CBot *pBot, CEntity *pEDest, CFVec3A &rGoal )
+{
+	if( !MultiplayerMgr.IsSinglePlayer() || !CBot::m_bCutscenePlaying || Level_nLoadedIndex < 0
+		|| fclib_stricmp( Level_aInfo[Level_nLoadedIndex].pszWorldResName, "WEWRresrch2" )
+		|| pBot->IsDeadOrDying() || pBot->m_nPossessionPlayerIndex >= 0 || !pBot->Name() || !pEDest->Name()
+		|| fclib_stricmp( pBot->Name(), "elite2" ) || fclib_stricmp( pEDest->Name(), "elitegoto2" ) ) {
+		return;
+	}
+
+	CEntity *pTripwire = CEntity::FindInWorld( "trigger_group" );
+	if( !pTripwire || !pTripwire->IsInWorld() || !pTripwire->IsTripwireArmed() ) {
+		return;
+	}
+
+	CFVec3A Goal = rGoal;
+	Goal.x = pTripwire->MtxToWorld()->m_vPos.x;
+	Goal.z = pTripwire->MtxToWorld()->m_vPos.z;
+	if( pTripwire->TripwireContainsPoint( Goal ) ) {
+		rGoal = Goal;
+		DEVPRINTF( "Bot_GotoE(): moved the goal of booth guard elite2 into trigger_group: %.2f %.2f %.2f\n", Goal.x, Goal.y, Goal.z );
+	}
+}
+
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GotoE", 7 );
@@ -1993,10 +2027,13 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 
 	if (pBot->IsInWorld())
 	{
+		CFVec3A GotoLoc = pEDest->MtxToWorld()->m_vPos;
+		_MoveBoothGuardGoalIntoTripwire( pBot, pEDest, GotoLoc );
+
 		if(pELookAt)
 		{
 			ai_AssignGoal_GotoWithLookAt(pBot->AIBrain(),					//	CAIBrain* pBrain,
-										pEDest->MtxToWorld()->m_vPos,		//	const CFVec3A& GotoLoc,
+										GotoLoc,							//	const CFVec3A& GotoLoc,
 										CFVec3A::m_Null,					//	const CFVec3A& LookAtLoc
 										pELookAt->Guid(),					//	u32 uLookAtObjGUID,
 										(u8)(aParams[6]),					//	u8 uPctToLookat
@@ -2007,7 +2044,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 		else
 		{
 			ai_AssignGoal_Goto(	pBot->AIBrain(),			   //	CAIBrain* pBrain,          
-								pEDest->MtxToWorld()->m_vPos,  //	const CFVec3A& GotoLoc,
+								GotoLoc,					   //	const CFVec3A& GotoLoc,
 								2,							   //   u8 uFudgeDest
 								(u8)(aParams[4]),			   //	u8 uSpeedPct,
 								uGotoFlags);				   //   u16 uGotoFlags
@@ -3576,6 +3613,102 @@ cell AMX_NATIVE_CALL CMAST_QuatObjWrapper::FQuatSLERP_Init1(AMX *pAMX, cell *aPa
 CCamManualInfo *CMAST_CamWrapper::m_pCamInfo = NULL;
 BOOL CMAST_CamWrapper::m_bCamInitted = FALSE;
 
+// TRUE from Cam_Activate to Cam_Deactivate, while a script camera gives the view of player 1. m_bCamInitted
+// is TRUE from Cam_Init, before the camera is in use.
+static BOOL _bCamActive = FALSE;
+
+// The guard booth scene of WEWRresrch2 (script rsboothdoor.sma) sends four guards into the tripwire
+// trigger_group and waits until all four have entered it. The script has no time limit, so a guard that
+// stops outside the tripwire stops the scene, and the player does not get control back.
+// _MoveBoothGuardGoalIntoTripwire and CMAST_CamWrapper::BoothFallbackWork prevent this. The fallback reads and
+// writes globals of the script at these byte offsets, which Cobblecorn's PC port found in the retail script.
+// So it acts only when _IsRetailBoothScript finds the retail bytecode.
+#define _BOOTH_SCENE_STATE		32	// -1 while the scene waits for the guards, 4 after the fourth guard arrived
+#define _BOOTH_CAMERA_POS		36	// the position object of the scene camera
+#define _BOOTH_ARRIVALS			92	// the number of guards that entered trigger_group
+#define _BOOTH_SCENE_STARTED	108	// 1 after the script has started the alarm scene
+#define _BOOTH_FALLBACK_SECS	15.0f
+
+static CFScriptInst *_pBoothScript = NULL;
+static f32 _fBoothWaitSecs = 0.0f;
+
+// TRUE when pInst runs the retail rsboothdoor.sma. The code words checked are the arrival test (load the
+// arrival count, compare it with 4, store 4 in the scene state) and the two stages that store -1 and 1 in
+// the scene state.
+static BOOL _IsRetailBoothScript( const CFScriptInst *pInst ) {
+	if( !pInst->m_bIsInitialized || !pInst->m_pScript || !pInst->m_pDataArea || !pInst->m_oAMX.base
+		|| fclib_stricmp( pInst->m_pScript->m_szScriptFileName, "rsboothdoor.sma" ) ) {
+		return FALSE;
+	}
+
+	const AMX_HEADER *pHeader = (const AMX_HEADER *)pInst->m_oAMX.base;
+	if( pHeader->magic != AMX_MAGIC || pHeader->cod < (s32)sizeof( AMX_HEADER ) || ( pHeader->cod % sizeof( cell ) )
+		|| pHeader->dat < pHeader->cod || ( pHeader->dat - pHeader->cod ) < 0x14c4
+		|| pHeader->hea < pHeader->dat || ( pHeader->hea - pHeader->dat ) < 120 || pInst->m_pScript->m_uDataAreaSize < 120 ) {
+		return FALSE;
+	}
+
+	const cell *pCode = (const cell *)( pInst->m_oAMX.base + pHeader->cod );
+	return pCode[0x878/4] == 1 && pCode[0x87c/4] == _BOOTH_ARRIVALS && pCode[0x880/4] == 105 && pCode[0x884/4] == 4
+		&& pCode[0x89c/4] == 11 && pCode[0x8a0/4] == 4 && pCode[0x8a4/4] == 15 && pCode[0x8a8/4] == _BOOTH_SCENE_STATE
+		&& pCode[0x13d8/4] == 11 && pCode[0x13dc/4] == -1 && pCode[0x13e0/4] == 15 && pCode[0x13e4/4] == _BOOTH_SCENE_STATE
+		&& pCode[0x1478/4] == 11 && pCode[0x147c/4] == 1 && pCode[0x1480/4] == 15 && pCode[0x1484/4] == _BOOTH_SCENE_STATE;
+}
+
+// When the booth scene has waited 15 s for its fourth guard, and its camera move and its speech are done, this
+// sets the arrival count and the scene state to the values that the fourth arrival gives them. The script then
+// closes the door, gives back the camera, ends the cutscene and saves the checkpoint, as after a normal fourth
+// arrival. A guard that arrives later does not start the ending again, because the script tests for a count
+// of exactly 4. The wait counts only while the scene waits, and starts again at each level load.
+void CMAST_CamWrapper::BoothFallbackWork( void )
+{
+	if( !MultiplayerMgr.IsSinglePlayer() || !CBot::m_bCutscenePlaying || Level_nLoadedIndex < 0
+		|| fclib_stricmp( Level_aInfo[Level_nLoadedIndex].pszWorldResName, "WEWRresrch2" ) ) {
+		_pBoothScript = NULL;
+		_fBoothWaitSecs = 0.0f;
+		return;
+	}
+
+	CFScriptInst *pInsts = CFScriptSystem::GetScriptInstList();
+	for( u32 i = 0; i < CFScriptSystem::NumScriptInsts(); ++i ) {
+		CFScriptInst *pInst = &pInsts[i];
+		if( !_IsRetailBoothScript( pInst ) ) {
+			continue;
+		}
+		if( _pBoothScript != pInst ) {
+			_pBoothScript = pInst;
+			_fBoothWaitSecs = 0.0f;
+		}
+
+		cell *pGlobals = (cell *)pInst->m_pDataArea;
+		const s32 nArrivals = pGlobals[_BOOTH_ARRIVALS/4];
+		if( pGlobals[_BOOTH_SCENE_STARTED/4] != 1 || pGlobals[_BOOTH_SCENE_STATE/4] != -1 || nArrivals < 0 || nArrivals >= 4 ) {
+			_fBoothWaitSecs = 0.0f;
+			return;
+		}
+
+		_fBoothWaitSecs += FLoop_fPreviousLoopSecs;
+		if( _fBoothWaitSecs < _BOOTH_FALLBACK_SECS ) {
+			return;
+		}
+
+		const BOOL bCameraDone = _bCamActive && m_bCamInitted && m_pCamInfo && m_pCamInfo->m_pPosObj
+			&& pGlobals[_BOOTH_CAMERA_POS/4] == (cell)(u32)m_pCamInfo->m_pPosObj && m_pCamInfo->m_pPosObj->IsDone();
+		if( !bCameraDone || level_IsStreamingSpeechPlaying() ) {
+			return;
+		}
+
+		pGlobals[_BOOTH_ARRIVALS/4] = 4;
+		pGlobals[_BOOTH_SCENE_STATE/4] = 4;
+		_fBoothWaitSecs = 0.0f;
+		DEVPRINTF( "CMAST_CamWrapper::BoothFallbackWork(): the booth scene waited %.0f s with %d of 4 guards, so it goes on to its ending.\n", _BOOTH_FALLBACK_SECS, nArrivals );
+		return;
+	}
+
+	_pBoothScript = NULL;
+	_fBoothWaitSecs = 0.0f;
+}
+
 BOOL CMAST_CamWrapper::InitSystem()
 {
 	FASSERT(m_pCamInfo == NULL);
@@ -3601,6 +3734,9 @@ void CMAST_CamWrapper::UninitSystem()
 BOOL CMAST_CamWrapper::InitLevel()
 {
 	m_bCamInitted = FALSE;
+	_bCamActive = FALSE;
+	_pBoothScript = NULL;
+	_fBoothWaitSecs = 0.0f;
 
 	return(TRUE);
 }
@@ -3638,6 +3774,7 @@ cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Activate(AMX *pAMX, cell *aParams)
 	}
 
 	gamecam_SwitchPlayerToManualCamera(GAME_CAM_PLAYER_1, m_pCamInfo);
+	_bCamActive = TRUE;
 
 	return((cell)(0));
 }
@@ -3655,6 +3792,7 @@ cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Deactivate(AMX *pAMX, cell *aParams)
 	FASSERT(pE->TypeBits() & ENTITY_BIT_BOT);
 	CBot *pBot = (CBot *)(pE);
 	gamecam_SwitchPlayerTo3rdPersonCamera(GAME_CAM_PLAYER_1, pBot);
+	_bCamActive = FALSE;
 	
 	m_bCamInitted = FALSE;
 

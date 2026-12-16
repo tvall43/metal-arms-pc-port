@@ -47,6 +47,7 @@ public:
 	void ClearData(void);
 	void Work(void);
 	u32 m_uLastUpdateFrame;
+	f32 m_fLastUpdateSecs;
 	u16 m_uAttackerCount;
 	u16 m_uLocalAllies;
 
@@ -68,13 +69,16 @@ void CGroupAttackContext::ClearData(void)
 {
 	m_uAttackerCount = 0;
 	m_uLastUpdateFrame = 0;
+	m_fLastUpdateSecs = 0.0f;
 	m_uLocalAllies = 0;
 }
 
 
 void CGroupAttackContext::Work(void)
 {
-	if (m_uAttackerCount && (FVid_nFrameCounter - m_uLastUpdateFrame) > 60)
+	// The count expires one second of game time after the last update. It was 60 frames, one second at
+	// the Xbox frame rate.
+	if (m_uAttackerCount && (aiutils_GetCurTimeSecs() - m_fLastUpdateSecs) > 1.0f)
 	{
 		m_uAttackerCount = 0;
 	}
@@ -194,6 +198,7 @@ public:
 	void Work(void);
 
 	u32 m_uLastUpdateFrame;
+	f32 m_fLastUpdateSecs;
 	f32 m_fMaxSuspicion;
 	u16 m_uMemberCount;
 	CAIBrain* m_pLeader;			//Leader is that bot which is closest, of all bots that are supsicios, to the player bot in question
@@ -217,6 +222,7 @@ void CSuspicionGroupContext::ClearData(void)
 {
 	m_uMemberCount = 0;
 	m_uLastUpdateFrame = 0;
+	m_fLastUpdateSecs = 0.0f;
 	m_pLeader = NULL;
 	m_fMaxSuspicion = 0.0f;
 }
@@ -224,7 +230,9 @@ void CSuspicionGroupContext::ClearData(void)
 
 void CSuspicionGroupContext::Work(void)
 {
-	if (m_uMemberCount && (FVid_nFrameCounter - m_uLastUpdateFrame) > 60)	   //eh?   Kill it after 60 frames (findfix: could be one sec, could be 4, or 10.)
+	// The group expires one second of game time after the last update. It was 60 frames, one second at
+	// the Xbox frame rate.
+	if (m_uMemberCount && (aiutils_GetCurTimeSecs() - m_fLastUpdateSecs) > 1.0f)
 	{
 		m_uMemberCount = 0;
 		m_pLeader = NULL;
@@ -372,6 +380,7 @@ u16 aigroup_CountEnemiesOf(CEntity* pEntity)
 			u16 uOldAttackerCount = _aGAContext[uPlayerId].m_uAttackerCount;
 		   _aGAContext[uPlayerId].m_uAttackerCount = _CountAttackersOf(pEntity);
 		   _aGAContext[uPlayerId].m_uLastUpdateFrame = FVid_nFrameCounter;
+		   _aGAContext[uPlayerId].m_fLastUpdateSecs = aiutils_GetCurTimeSecs();
 
 		   if (uOldAttackerCount && _aGAContext[uPlayerId].m_uAttackerCount == 0)
 		   {
@@ -585,6 +594,7 @@ BOOL aigroup_GetSuspicionInfo(CEntity* pOfEntity, CAIBrain** ppGroupLeader, u32*
 			if (_GetSuspicionLevel(&CBData))
 			{
 				_aGSContext[uPlayerId].m_uLastUpdateFrame = FVid_nFrameCounter;
+				_aGSContext[uPlayerId].m_fLastUpdateSecs = aiutils_GetCurTimeSecs();
 				_aGSContext[uPlayerId].m_pLeader = CBData.pLeader;
 				_aGSContext[uPlayerId].m_uMemberCount = CBData.uCount;
 				_aGSContext[uPlayerId].m_fMaxSuspicion = CBData.fMaxSuspicion;

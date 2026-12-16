@@ -728,6 +728,56 @@ BOOL game_Work( void ) {
 		return TRUE;
 	}
 
+	// MA_LEVEL_WIN=<frame> completes the level at that frame, as the level
+	// script does with "next". A test uses it to reach the end movie and the
+	// level complete screen. (Ported from the fork's #46.)
+	{
+		static s32 _nLevelWinFrame = -2;
+
+		if( _nLevelWinFrame == -2 ) {
+			const char *pszLevelWin = getenv( "MA_LEVEL_WIN" );
+			unsigned int uFrame = 0;
+			_nLevelWinFrame = ( pszLevelWin && sscanf( pszLevelWin, "%u", &uFrame ) == 1 ) ? (s32)uFrame : -1;
+		}
+		if( _nLevelWinFrame >= 0 && FVid_nFrameCounter == (u32)_nLevelWinFrame ) {
+			DEVPRINTF( "[ma] level win %u\n", FVid_nFrameCounter );
+			game_GotoLevel( "next" );
+		}
+	}
+
+	// MA_BOT_TRACE=1 logs the game time and the world position of each bot in
+	// the world, on the first frame in each 1/20 s of game time, so that runs
+	// at different frame rates log at about the same times. Compare paths by
+	// the logged time t. A bot that a player controls has the name "player".
+	// (Ported from the fork's #16.)
+	{
+		static s32 _nBotTrace = -1;
+		static s32 _nBotTraceStep = -1;
+
+		if( _nBotTrace < 0 ) {
+			const char *pszBotTrace = getenv( "MA_BOT_TRACE" );
+			_nBotTrace = ( pszBotTrace && pszBotTrace[0] == '1' ) ? 1 : 0;
+		}
+		if( _nBotTrace ) {
+			const f32 fGameSecs = (f32)FLoop_nTotalLoopTicks * FLoop_fSecsPerTick;
+			const s32 nStep = (s32)( fGameSecs * 20.0f );
+
+			if( nStep != _nBotTraceStep ) {
+				_nBotTraceStep = nStep;
+
+				for( CEntity *pEntity = CEntity::InWorldList_GetHead(); pEntity; pEntity = pEntity->InWorldList_GetNext() ) {
+					if( !( pEntity->TypeBits() & ENTITY_BIT_BOT ) ) {
+						continue;
+					}
+					const CFVec3A *pPos = &pEntity->MtxToWorld()->m_vPos;
+					cchar *pszName = ( (CBot *)pEntity )->IsPlayerBot() ? "player" : ( pEntity->Name() ? pEntity->Name() : "-" );
+					DEVPRINTF( "[ma] bot frame=%u t=%.4f name=%s x=%.3f y=%.3f z=%.3f\n", FVid_nFrameCounter, fGameSecs,
+						pszName, pPos->x, pPos->y, pPos->z );
+				}
+			}
+		}
+	}
+
 #if FANG_PLATFORM_WIN
 	CBot::m_bAllowPlayerDeath = gameloop_GetPlayerDeath();
 #endif

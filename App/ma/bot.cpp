@@ -73,6 +73,8 @@
 #include "Ai/AIGameUtils.h"
 #include "Ai/AIBrain.h"
 #include "user_elliott.h"
+#include "framerate60.h"
+#include "level.h"
 
 
 #define _SCOPE_ZOOM_CANCEL_HITPOINT_THRESH			0.1f
@@ -475,6 +477,19 @@ BOOL CBotBuilder::InterpretTable( void ) {
 
 	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "CanBeRecruited" ) ) {
 		CEntityParser::Interpret_Flag( &m_uFlags, BOT_BUILDER_INST_CANNOT_BE_RECRUITED, TRUE );
+
+		return TRUE;
+
+	// The retail levels set the next two properties, which this source did not know. The retail
+	// default.xbe reads both into these bits of m_uFlags, and CBot::ClassHierarchyBuilt copies them into
+	// m_nBotFlags2 with the bit values used here.
+	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "CanBeRecruitedWithoutDataPort" ) ) {
+		CEntityParser::Interpret_Flag( &m_uFlags, BOT_BUILDER_DPORT_NOT_NEEDED_FOR_RECRUITMENT );
+
+		return TRUE;
+
+	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "DisableVelocityImpulses" ) ) {
+		CEntityParser::Interpret_Flag( &m_uFlags, BOT_BUILDER_NO_VELOCITY_IMPULSES );
 
 		return TRUE;
 	
@@ -2004,6 +2019,10 @@ BOOL CBot::ClassHierarchyBuilt( void ) {
 		FMATH_SETBITMASK( m_nBotFlags2, BOTFLAG2_INST_CANNOT_BE_RECRUITED );
 	}
 
+	if( pBuilder->m_uFlags & CBotBuilder::BOT_BUILDER_NO_VELOCITY_IMPULSES ) {
+		FMATH_SETBITMASK( m_nBotFlags2, BOTFLAG2_NO_VELOCITY_IMPULSES );
+	}
+
 	if( pBuilder->m_uFlags & CBotBuilder::BOT_BUILDER_SHOWS_UP_ON_RADAR ) {
 		FMATH_SETBITMASK( m_nBotFlags2, BOTFLAG2_SHOWS_UP_ON_RADAR );
 	}
@@ -2301,6 +2320,9 @@ void CBot::_ClearDataMembers( void ) {
 	m_LastStickyEntityPos.Zero();
 	m_pStickyEntity = NULL;
 	m_pszStickyEntityBoneName = NULL;
+	m_pRecentStickyEntity = NULL;
+	m_nRecentStickyLoopTicks = 0;
+	m_fRecentStickyHeight = 0.0f;
 
 	m_fUnitTorsoTwistBlend = 0.0f;
 	m_fUnitReloadSingleBlend = 0.0f;
@@ -2963,10 +2985,36 @@ void CBot::ApplyVelocityImpulse_WS( const CFVec3A &rVelocityImpulseVec_WS ) {
 }
 
 
+// A descending lift turns back when a bot below its centre touches its mesh and does not stand on it
+// (CDoorEntity::LiftPathBlockedCallback). A rider who jumps lets go of the lift and is in that spot, so a
+// jump on a descending lift used to send it back up, and some level scripts never send it down again.
+// So a bot still counts as riding an entity for fGraceSecs of game time after it last stood on it, if it is
+// not more than 1 unit lower on the entity than where it stood. A bot that fell off and is now under the
+// lift does not count.
+BOOL CBot::IsRidingEntity( const CEntity *pEntity, f32 fGraceSecs ) const {
+	FASSERT( IsCreated() );
+
+	if( m_pStickyEntity == pEntity ) {
+		return TRUE;
+	}
+
+	if( ( pEntity == NULL ) || ( m_pRecentStickyEntity != pEntity ) ) {
+		return FALSE;
+	}
+
+	if( ( (f32)( FLoop_nTotalLoopTicks - m_nRecentStickyLoopTicks ) * FLoop_fSecsPerTick ) > fGraceSecs ) {
+		return FALSE;
+	}
+
+	return ( m_MtxToWorld.m_vPos.y - pEntity->MtxToWorld()->m_vPos.y ) >= ( m_fRecentStickyHeight - 1.0f );
+}
+
+
 BOOL CBot::HandleVelocityImpulses( void ) {
 	if( (m_nBotFlags & BOTFLAG_VELOCITY_IMPULSE_VALID) &&
 		!(m_nBotFlags & BOTFLAG_GLUED_TO_PARENT) &&
-		!IsImmobileOrPending() ) {
+		!IsImmobileOrPending() &&
+		!(m_nBotFlags2 & BOTFLAG2_NO_VELOCITY_IMPULSES) ) {
 		m_Velocity_WS.Add( m_ImpulseVelocity_WS );
 		m_ImpulseVelocity_WS.Zero();
 
@@ -3549,7 +3597,7 @@ void CBot::UpdateIdle( void ) {
 		for (u32 uIndex=0; uIndex<m_nCountIdles;uIndex++) {
 			BotInfo_Idle_t *pIdle = &m_pBotInfo_Idle[uIndex];
 			if (m_fInputIdleTime > pIdle->fIdleMinimumDelay) {
-				if (fmath_RandomChance(pIdle->fIdleProbability)) {
+				if (fmath_RandomChance(framerate60_Chance(pIdle->fIdleProbability))) {
 					// do this idle
 					SetHeadLookInterrupt();
 					m_nCurrentIdle = uIndex;
@@ -3919,6 +3967,39 @@ void CBot::ComputeXlatStickInfo( void ) {
 
 #define _SHOW_DEBUG_GRAPHICS		(FALSE & (!FANG_PRODUCTION_BUILD))
 
+// In WEMCcity_03 (Mil City Hub) two terrain panels lie under the sloped outer walls beside two doorways, and
+// they face away from the building. A player who slides down the outside of such a wall gets stuck between
+// the wall and the panel, at the same height. This returns TRUE for an impact with one of these panels while
+// the collision sphere is outside the roof plane, and the caller then skips the impact. Inside the roof plane
+// the panels still block. The corners of the panels and the roof plane come from Cobblecorn's PC port. The
+// second panel is the first one moved 169.2 units along z.
+static BOOL _IsMilCityBuriedDoorwayWall( const FCollImpact_t *pImpact, const CFSphere *pSphere ) {
+	if( pImpact->pTag || pImpact->UnitFaceNormal.x < 0.999f
+		|| pImpact->UnitFaceNormal.y < -0.01f || pImpact->UnitFaceNormal.y > 0.01f
+		|| pImpact->UnitFaceNormal.z < -0.01f || pImpact->UnitFaceNormal.z > 0.01f ) {
+		return FALSE;
+	}
+
+	const f32 fShiftZ = ( pImpact->aTriVtx[0].z < -750.0f ) ? 0.0f : 169.20f;
+	BOOL bLow = FALSE, bHigh = FALSE;
+	for( u32 i = 0; i < 3; ++i ) {
+		const f32 fX = pImpact->aTriVtx[i].x, fY = pImpact->aTriVtx[i].y, fZ = pImpact->aTriVtx[i].z - fShiftZ;
+		if( fX < 439.0f || fX > 439.25f
+			|| !( ( fY > 4.70f && fY < 4.86f ) || ( fY > 24.20f && fY < 24.36f ) )
+			|| !( ( fZ > -846.55f && fZ < -846.30f ) || ( fZ > -793.40f && fZ < -793.10f ) ) ) {
+			return FALSE;
+		}
+		bLow = bLow || ( fY < 10.0f );
+		bHigh = bHigh || ( fY > 20.0f );
+	}
+	if( !bLow || !bHigh ) {
+		return FALSE;
+	}
+
+	const f32 fOutside = -0.8233f * ( pSphere->m_Pos.x - 440.303f ) + 0.5671f * ( pSphere->m_Pos.y - 10.637f );
+	return fOutside >= ( pSphere->m_fRadius - 0.12f );
+}
+
 // Computes the following:
 //   m_nState
 //   m_SurfaceUnitNorm_WS
@@ -3928,6 +4009,8 @@ void CBot::ComputeXlatStickInfo( void ) {
 //   m_LastStickyEntityPos
 void CBot::HandleCollision( void ) {
 	BOOL bIsOnGround = (m_nState == STATE_GROUND);
+	const BOOL bMilCitySlope = m_nPossessionPlayerIndex >= 0 && !( TypeBits() & ENTITY_BIT_VEHICLE ) && Level_nLoadedIndex >= 0
+		&& !fclib_stricmp( Level_aInfo[Level_nLoadedIndex].pszWorldResName, "WEMCcity_03" );
 	m_nState = STATE_AIR;
 	m_uCollisionStatus = COLLSTATE_NO_COLLISION;
 	m_pActionableEntityNearby = NULL;
@@ -4007,6 +4090,15 @@ void CBot::HandleCollision( void ) {
 	f32 fSnapToSurfaceDist;
 	if ( bIsOnGround ) {
 		fSnapToSurfaceDist = __GROUND_STICKY_HACKY * FLoop_fPreviousLoopSecs; 
+
+		// A foot contact leaves the bot 0.026 ft above the floor (the 0.025 and 0.001 further down). In a
+		// frame shorter than about 2.6 ms this pull does not cross that gap, and the bot is in the air with
+		// no ground braking and no jump. So the pull is never shorter than in a frame of 60 fps, the Xbox
+		// frame rate. Above 60 fps the bot then holds to steeper downhill slopes than at 60 fps. A pull of
+		// the gap plus a fixed fall rate keeps the 60 fps slope limit, but it does not pull the bot down
+		// small steps that a 60 fps frame does: tools/check_macos.sh slide measured 12 frames in the air
+		// on its walk with it and none with this limit.
+		FMATH_CLAMPMIN( fSnapToSurfaceDist, __GROUND_STICKY_HACKY * ( 1.0f / 60.0f ) );
 	} else {
 		fSnapToSurfaceDist = 0.f; 
 	}
@@ -4129,6 +4221,9 @@ void CBot::HandleCollision( void ) {
 		for ( j = 0; j < FColl_nImpactCount; j++ ) {
 
 			pImpact = &FColl_aImpactBuf[j];
+			if( bMilCitySlope && _IsMilCityBuriedDoorwayWall( pImpact, &m_CollSphere ) ) {
+				continue;
+			}
 
 			#if _SHOW_DEBUG_GRAPHICS
 				if ( bShowDebugGraphics ) {
@@ -4227,6 +4322,9 @@ void CBot::HandleCollision( void ) {
 		for ( j = 0; j < FColl_nImpactCount; j++ ) {
 
 			pImpact = &FColl_aImpactBuf[j];
+			if( bMilCitySlope && _IsMilCityBuriedDoorwayWall( pImpact, &m_CollSphere ) ) {
+				continue;
+			}
 
 			if ( pImpact->nSourceBoneIndex == 0xfe ) {
 				// This is a walkable impact and should therefore not be used for non-walkable collision
@@ -4648,6 +4746,9 @@ void CBot::HandleCollision( void ) {
 		// Force state+ground when we are standing on an entity (our sticky parent)...
 		m_nState = STATE_GROUND;
 		m_LastStickyEntityPos = m_pStickyEntity->MtxToWorld()->m_vPos;
+		m_pRecentStickyEntity = m_pStickyEntity;
+		m_nRecentStickyLoopTicks = FLoop_nTotalLoopTicks;
+		m_fRecentStickyHeight = MtxToWorld()->m_vPos.y - m_LastStickyEntityPos.y;
 	}
 	if( m_nBotFlags&BOTFLAG_GLUED_TO_PARENT ) {
 		// If we are Glitch and are panicking, this is multiplayer, and we want
@@ -4822,6 +4923,11 @@ u32 CBot::NewTrackerCollisionCallback( CFWorldTracker *pTracker ) {
 
 	// If we have a collision, we want to drop a collision into the collision buffer to indicate 
 	// to the requesting bot that he has impacted another bot:
+	// A full buffer has no slot for the impact, and the write below would go past its end. Such an impact
+	// is dropped, as fcoll drops the impacts that do not fit.
+	if( FColl_nImpactCount >= FColl_nMaxCollImpacts ) {
+		return FCOLL_CHECK_CB_DO_NOT_CHECK_TRACKER;
+	}
 	FCollImpact_t *pImpact = &FColl_aImpactBuf[FColl_nImpactCount];
 
 	if ( fDistSq > fTotalRadSq ) {
@@ -9580,6 +9686,10 @@ void CBot::CheckpointRestore( void )
 	// load base class data
 	FASSERT( m_hSaveData[CFCheckPoint::GetCheckPoint()] != CFCheckPoint::NULL_HANDLE );
 	CEntity::CheckpointRestore();
+
+	// The restore sets the game time back to the save. A lift the bot stood on after the save would count as
+	// ridden again when the game time reaches that stamp (see IsRidingEntity), so the bot forgets it.
+	m_pRecentStickyEntity = NULL;
 
 	// load bot class data.
 	// order must match save order above

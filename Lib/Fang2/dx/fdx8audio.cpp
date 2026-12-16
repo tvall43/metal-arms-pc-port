@@ -390,6 +390,13 @@ void faudio_ModuleShutdown( void )
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+// bink_internal_abi.cpp plays movie sound through this device, so that movie sound goes through the same mix as
+// the game and the two do not compete for the sound device. Returns NULL before faudio_Install.
+void *fdx8audio_GetDirectSound( void )
+{
+	return FAudio_bModuleInstalled ? (void *)_poDS : NULL;
+}
+
 FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 {
 	FASSERT_MSG( FAudio_bModuleStarted,                                                                                  "[ FAUDIO ] Error: System not started !!!" );

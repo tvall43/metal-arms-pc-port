@@ -310,6 +310,8 @@ public:
 	static cell AMX_NATIVE_CALL Cam_Deactivate(AMX *pAMX, cell *aParams);
 	static cell AMX_NATIVE_CALL Cam_Shake(AMX *pAMX, cell *aParams);
 
+	static void BoothFallbackWork( void );
+
 private:
 	static CCamManualInfo *m_pCamInfo;
 	static BOOL m_bCamInitted;

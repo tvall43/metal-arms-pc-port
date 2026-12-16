@@ -3474,10 +3474,16 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 			return 1;
 			break;
 			*/
+		case SC_KEYMENU:
+			// Windows sends SC_KEYMENU for Alt pressed alone, Alt with another key, and F10. In windowed mode
+			// DefWindowProc then starts the modal loop of the window menu on the game thread, so no frame runs
+			// until the next key press or mouse click. Left Alt is the default crouch key, so the game drops this
+			// command in both modes. A click on the window icon still opens the window menu.
+			return 0;
+
 		case SC_MOVE:
 		case SC_SIZE:
 		case SC_MAXIMIZE:
-		case SC_KEYMENU:
 		case SC_MONITORPOWER:
 			if( !(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED) ) 
 			{
