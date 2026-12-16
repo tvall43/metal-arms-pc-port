@@ -167,6 +167,7 @@ if(MA_LINUX)
     Lib/Fang2/posix/fmacpadio.cpp
     compat/posix/win32_shim.cpp
     compat/posix/user32_sdl.cpp
+    compat/posix/dlgctrl.cpp
     compat/posix/wide_shim.cpp
     compat/posix/dsound_sdl.cpp
   )
@@ -264,6 +265,7 @@ if(MA_LINUX)
   target_link_options(metalarms PRIVATE
     -no-pie -static-libstdc++ -static-libgcc
   )
+  target_sources(metalarms PRIVATE App/ma/win/xiso_extract.cpp)
   set_target_properties(metalarms PROPERTIES
     BUILD_RPATH "${MA_DXVK_ROOT}/lib"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

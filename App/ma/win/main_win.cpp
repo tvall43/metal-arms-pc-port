@@ -31,6 +31,10 @@
 #include "fpadio.h"		// fpadio_SetSynthKeyOverrides, FPADIO_INPUT_*
 #include "Settings.h"
 #include "xiso_extract.h"
+
+#if defined(MA_LINUX)
+#include <SDL3/SDL.h>
+#endif
 #include "fmovie2.h"
 #include "floop.h"
 #include "ffile.h"
@@ -852,7 +856,9 @@ static void _SaveConfig( void )
 // dialog, but WinMain and the window creation still pass it.
 static HINSTANCE _hInstance = NULL;
 
-#if !defined(__APPLE__) && !defined(MA_LINUX)
+// The launcher dialog runs on every platform with a screen; the mac port
+// skips it because its check driver boots straight in.
+#if !defined(__APPLE__)
 
 // ---------------------------------------------------------------------------
 // Video modes
@@ -888,6 +894,37 @@ static _ModeEntry_t _DialogDesktop;
 static _ModeEntry_t _aDisplays[16];
 static u32 _cDisplays;
 
+#if defined(MA_LINUX)
+// SDL answers the display question before any D3D device exists. The mode
+// list stays the fixed table above; only the desktop sizes fill in.
+static void _FindDisplays( void )
+{
+	SDL_DisplayID *apDisplay;
+	int nDisplayCount = 0;
+
+	_cDisplays = 0;
+	apDisplay = SDL_GetDisplays( &nDisplayCount );
+	if( apDisplay && nDisplayCount > 0 ) {
+		u32 nMax = (u32)( sizeof(_aDisplays) / sizeof(_aDisplays[0]) );
+		if( (u32)nDisplayCount > nMax ) nDisplayCount = (int)nMax;
+		for( int d = 0; d < nDisplayCount; d++ ) {
+			const SDL_DisplayMode *pMode = SDL_GetDesktopDisplayMode( apDisplay[d] );
+			memset( &_aDisplays[_cDisplays], 0, sizeof(_aDisplays[_cDisplays]) );
+			if( pMode ) {
+				_aDisplays[_cDisplays].nWidth = (u32)pMode->w;
+				_aDisplays[_cDisplays].nHeight = (u32)pMode->h;
+			}
+			_cDisplays++;
+		}
+		SDL_free( apDisplay );
+	}
+	if( _cDisplays == 0 ) {
+		// No list from SDL: one display, sized 0 until the engine corrects it.
+		_cDisplays = 1;
+		memset( &_aDisplays[0], 0, sizeof(_aDisplays[0]) );
+	}
+}
+#else
 static void _FindDisplays( void )
 {
 	IDirect3D8 *pD3D = Direct3DCreate8( D3D_SDK_VERSION );
@@ -904,6 +941,7 @@ static void _FindDisplays( void )
 	}
 	pD3D->Release();
 }
+#endif	// MA_LINUX
 
 // Returns the index of the mode in the dialog list, or -1.
 static s32 _FindMode( u32 nWidth, u32 nHeight )
@@ -972,6 +1010,11 @@ static void _OnBrowseScreenshotDir( HWND hwndDlg )
 {
 	char szDir[512] = "";
 
+#if defined(MA_LINUX)
+	if( !ma_dlg_GetOpenFolderNameA( szDir, sizeof(szDir), "Select the screenshot directory" ) ) {
+		return;
+	}
+#else
 	BROWSEINFOA bi;
 	memset( &bi, 0, sizeof(bi) );
 	bi.hwndOwner	= hwndDlg;
@@ -983,6 +1026,9 @@ static void _OnBrowseScreenshotDir( HWND hwndDlg )
 	if( pidl ) {
 		SHGetPathFromIDListA( pidl, szDir );
 		CoTaskMemFree( pidl );
+	}
+#endif
+	if( szDir[0] ) {
 		SetDlgItemText( hwndDlg, _ID_SSHOTEDIT, szDir );
 	}
 }
@@ -1466,6 +1512,7 @@ static void _CreateDialogControls( HWND hwndDlg )
 	_AddButton( hwndDlg, _ID_CANCEL, "Cancel", 330, nY, 80, 26 );
 }
 
+#if !defined(MA_LINUX)
 // Returns the DPI mode that the thread had before, or NULL if this Windows does not know the mode.
 static DPI_AWARENESS_CONTEXT _SetThreadDpi( DPI_AWARENESS_CONTEXT hContext )
 {
@@ -1474,6 +1521,7 @@ static DPI_AWARENESS_CONTEXT _SetThreadDpi( DPI_AWARENESS_CONTEXT hContext )
 		(_SetThreadDpi_t)(void *)GetProcAddress( GetModuleHandleA( "user32.dll" ), "SetThreadDpiAwarenessContext" );
 	return pSetThreadDpi ? pSetThreadDpi( hContext ) : NULL;
 }
+#endif
 
 // Returns TRUE if the user asked to start the game.
 static BOOL _ShowStartupDialog( void )
@@ -1886,6 +1934,7 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 #else
 	AddVectoredExceptionHandler( 1, _CrashLogger );
 
+#if !defined(MA_LINUX)
 	// Windows gives real pixel sizes only to a process that says it handles
 	// high-DPI screens. Without this, a desktop scaled to 150 percent reports
 	// a smaller size, and Windows stretches the window of the game.
@@ -1899,6 +1948,7 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 			SetProcessDPIAware();
 		}
 	}
+#endif
 #endif
 
 	CoInitialize( NULL );
@@ -1943,9 +1993,11 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		}
 	}
 
-	// There is no launch dialog on the non-Windows builds, so every start boots
-	// straight in.
-#if defined(__APPLE__) || defined(MA_LINUX)
+	// The mac port has no launcher window; its check driver boots straight
+	// in. Linux gets the same launch dialog as Windows: without a flag the
+	// dialog runs (XISO extract, resolution, mods, dev mode), and -dev, -play
+	// or -autorun skip it like the Windows flags do.
+#if defined(__APPLE__)
 	bAutoRun = TRUE;
 #endif
 
@@ -1965,26 +2017,38 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		return 0;
 	}
 
-#if defined(__APPLE__) || defined(MA_LINUX)
+#if defined(__APPLE__)
 	_Trace( "[ma] FAILED: assets/metallarms_xb.mst was not found beside the program. Extract your own disc into assets/.\n" );
 	CoUninitialize();
 	return 1;
+#elif defined(MA_LINUX)
+	// The launcher dialog on SDL3: it can extract a disc image into assets,
+	// change the resolution and start the game in retail or development mode.
+	_FindDisplays();
+	if( !_ShowStartupDialog() ) {
+		CoUninitialize();
+		return 0;
+	}
+
+	// The launch dialog can change Debug/LogFile; _OpenLog above ran before it.
+	_ApplyLogFileState();
+
+	if( !_RunGame() ) {
+		CoUninitialize();
+		return 1;
+	}
+
+	CoUninitialize();
+	return 0;
 #else
 
 	// The displays come first, as the dialog then runs in a mode where Windows
 	// reports scaled sizes. The dialog has fixed pixel sizes, so Windows scales
 	// it to a size that can be read on each display.
 	_FindDisplays();
-	{
-		const DPI_AWARENESS_CONTEXT hGameDpi = _SetThreadDpi( DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED );
-		const BOOL bStart = _ShowStartupDialog();
-		if( hGameDpi ) {
-			_SetThreadDpi( hGameDpi );
-		}
-		if( !bStart ) {
-			CoUninitialize();
-			return 0;
-		}
+	if( !_ShowStartupDialog() ) {
+		CoUninitialize();
+		return 0;
 	}
 
 	// The launch dialog can change Debug/LogFile; _OpenLog above ran before it.

@@ -11,6 +11,7 @@
 
 #include "fang.h"
 #include <windows.h>
+#include "dlgctrl.h"
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -138,6 +139,9 @@ ATOM RegisterClassA( const WNDCLASSA *pClass )
 		return 0;
 	}
 
+	// The launcher window registers its procedure here.
+	ma_dlg_RegisterProc( pClass->lpszClassName, pClass->lpfnWndProc );
+
 	pEntry = _FindClass( pClass->lpszClassName );
 	if( pEntry == NULL )
 	{
@@ -211,6 +215,12 @@ HWND CreateWindowExA( DWORD nExStyle, LPCSTR pszClassName, LPCSTR pszTitle, DWOR
 		return NULL;
 	}
 
+	// The launcher layer builds its controls through this call while up.
+	if( ma_dlg_IsUp() || ( pszClassName && strcmp( pszClassName, "MetalArmsStartup" ) == 0 ) ) {
+		_AnsiToUtf8( szUtf8Title, sizeof(szUtf8Title), pszTitle );
+		return ma_dlg_CreateWindow( nExStyle, pszClassName, szUtf8Title, nStyle, nX, nY, nWidth, nHeight, hMenu );
+	}
+
 	_AnsiToUtf8( szUtf8Title, sizeof(szUtf8Title), pszTitle );
 
 	return _CreateWindow( nExStyle, pszClassName, szUtf8Title, nStyle, nX, nY, nWidth, nHeight );
@@ -255,6 +265,10 @@ BOOL DestroyWindow( HWND hWnd )
 {
 	_Window_t *pWin;
 
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_DestroyWindow( hWnd );
+	}
 	pWin = _FindWindow( hWnd );
 	if( pWin == NULL )
 	{
@@ -280,6 +294,10 @@ BOOL DestroyWindow( HWND hWnd )
 //
 BOOL IsWindow( HWND hWnd )
 {
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return TRUE;
+	}
 	return _FindWindow( hWnd ) != NULL;
 }
 
@@ -338,6 +356,11 @@ BOOL ShowWindow( HWND hWnd, int nCmdShow )
 //
 BOOL UpdateWindow( HWND hWnd )
 {
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_UpdateWindow( hWnd );
+	}
+
 	return _FindWindow( hWnd ) != NULL;
 }
 
@@ -464,6 +487,11 @@ BOOL SetForegroundWindow( HWND hWnd )
 //
 BOOL SetWindowTextA( HWND hWnd, LPCSTR pszTitle )
 {
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_SetWindowTextA( hWnd, pszTitle );
+	}
+
 	_Window_t *pWin;
 	char szUtf8Title[_MAX_TITLE_BYTES];
 
@@ -564,6 +592,11 @@ BOOL MoveWindow( HWND hWnd, int nX, int nY, int nWidth, int nHeight, BOOL bRepai
 //
 BOOL SetWindowPos( HWND hWnd, HWND hWndInsertAfter, int nX, int nY, int nWidth, int nHeight, UINT nFlags )
 {
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_SetWindowPos( hWnd, hWndInsertAfter, nX, nY, nWidth, nHeight, nFlags );
+	}
+
 	_Window_t *pWin;
 
 	pWin = _FindWindow( hWnd );
@@ -1170,6 +1203,11 @@ LRESULT CallWindowProcA( WNDPROC pProc, HWND hWnd, UINT nMsg, WPARAM wParam, LPA
 //
 LRESULT SendMessageA( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam )
 {
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_SendMessage( hWnd, nMsg, wParam, lParam );
+	}
+
 	_Window_t *pWin;
 
 	pWin = _FindWindow( hWnd );
@@ -1273,6 +1311,97 @@ int GetDIBits( HDC hDC, HBITMAP hBitmap, UINT nStart, UINT nLines, LPVOID pBits,
 
 
 //
+// The message pump of the launcher: while its window is up, the dialog code
+// of main_win.cpp drives it through this pump. Without the launcher these
+// answer as if there were no messages, because nothing else in the process
+// posts window messages.
+//
+BOOL GetMessageA( MSG *pMsg, HWND hWnd, int nMin, int nMax )
+{
+	return ma_dlg_GetMessage( pMsg, hWnd, nMin, nMax );
+}
+
+BOOL PeekMessageA( MSG *pMsg, HWND hWnd, int nMin, int nMax, UINT nRemove )
+{
+	return ma_dlg_PeekMessage( pMsg, hWnd, nMin, nMax, nRemove );
+}
+
+BOOL TranslateMessage( const MSG *pMsg )
+{
+	ma_dlg_TranslateMessage( pMsg );
+	return TRUE;
+}
+
+LRESULT DispatchMessageA( const MSG *pMsg )
+{
+	ma_dlg_DispatchMessage( pMsg );
+	return 0;
+}
+
+void PostQuitMessage( int nResult )
+{
+	ma_dlg_PostQuitMessage( nResult );
+}
+
+BOOL PostMessageA( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam )
+{
+	(void)hWnd;
+	// The launcher only posts WM_CLOSE to itself.
+	return ma_dlg_SendMessage( hWnd, nMsg, wParam, lParam ) != -1;
+}
+
+BOOL EnableWindow( HWND hWnd, BOOL bEnable )
+{
+	return ma_dlg_EnableWindow( hWnd, bEnable );
+}
+
+HWND GetDlgItem( HWND hDlg, int nID )
+{
+	return ma_dlg_GetDlgItem( hDlg, nID );
+}
+
+BOOL SetDlgItemTextA( HWND hDlg, int nID, LPCSTR pszText )
+{
+	return ma_dlg_SetDlgItemTextA( hDlg, nID, pszText );
+}
+
+int GetDlgItemTextA( HWND hDlg, int nID, LPSTR pszOut, int nOutLen )
+{
+	return ma_dlg_GetDlgItemTextA( hDlg, nID, pszOut, nOutLen );
+}
+
+LRESULT SendDlgItemMessageA( HWND hDlg, int nID, UINT nMsg, WPARAM wParam, LPARAM lParam )
+{
+	return ma_dlg_SendDlgItemMessageA( hDlg, nID, nMsg, wParam, lParam );
+}
+
+int GetWindowTextA( HWND hWnd, LPSTR pszOut, int nOutLen )
+{
+	return ma_dlg_GetWindowTextA( hWnd, pszOut, nOutLen );
+}
+
+int GetWindowTextLengthA( HWND hWnd )
+{
+	MSG msg = { 0 };
+	return (int)ma_dlg_SendMessage( hWnd, WM_GETTEXTLENGTH, 0, 0 );
+}
+
+BOOL InvalidateRect( HWND hWnd, const RECT *pRect, BOOL bErase )
+{
+	(void)hWnd; (void)pRect; (void)bErase;
+	return TRUE;
+}
+
+BOOL GetOpenFileNameA( LPOPENFILENAMEA pOfn )
+{
+	if( !ma_dlg_IsUp() )
+	{
+		return FALSE;
+	}
+	return ma_dlg_GetOpenFileNameA( pOfn );
+}
+
+//
 // The result has the "key is down" bit only. The "pressed since the last call" bit of
 // Windows is always 0.
 //
@@ -1312,6 +1441,22 @@ SHORT GetKeyState( int nVirtualKey )
 //
 int MessageBoxA( HWND hWnd, LPCSTR pszText, LPCSTR pszCaption, UINT nType )
 {
+	if( ma_dlg_IsUp() )
+	{
+		// The launcher shows a real modal message box.
+		const SDL_MessageBoxButtonData aButtons[3] = {
+			{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, ( nType & MB_YESNO ) ? IDYES : IDOK, ( nType & MB_YESNO ) ? "Yes" : "OK" },
+			{ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, ( nType & MB_YESNO ) ? IDNO : IDCANCEL, ( nType & MB_YESNO ) ? "No" : "Cancel" },
+			{ 0, 0, NULL }
+		};
+		const SDL_MessageBoxData Data = {
+			SDL_MESSAGEBOX_INFORMATION, NULL, pszCaption ? pszCaption : "Metal Arms",
+			pszText ? pszText : "", ( nType & MB_YESNO ) ? 2 : 1, aButtons, NULL
+		};
+		int nButton = 0;
+		SDL_ShowMessageBox( &Data, &nButton );
+		return nButton ? nButton : IDOK;
+	}
 	fprintf( stderr, "[MessageBox] %s: %s\n", pszCaption ? pszCaption : "Error", pszText ? pszText : "" );
 	fflush( stderr );
 

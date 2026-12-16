@@ -183,6 +183,68 @@
 #define GET_Y_LPARAM(lp) ((int)(short)HIWORD(lp))
 #define GET_WHEEL_DELTA_WPARAM(wp) ((short)HIWORD(wp))
 
+// ---- dialog controls (the launcher window) ----
+#define WM_GETTEXT 0x000D
+#define WM_GETTEXTLENGTH 0x000E
+#define WM_SETTEXT 0x000C
+#define WM_VSCROLL 0x0115
+#define BM_GETCHECK 0x00F0
+#define BM_SETCHECK 0x00F1
+#define BST_UNCHECKED 0
+#define BST_CHECKED 1
+#define CB_GETCURSEL 0x0147
+#define CB_ADDSTRING 0x0143
+#define CB_RESETCONTENT 0x014B
+#define CB_SETCURSEL 0x014E
+#define CBN_SELCHANGE 1
+#define CBN_ERR (-1)
+#define BN_CLICKED 0
+#define BS_PUSHBUTTON 0x00000000u
+#define BS_DEFPUSHBUTTON 0x00000001u
+#define BS_AUTOCHECKBOX 0x00000003u
+#define ES_AUTOHSCROLL 0x00000080u
+#define CBS_DROPDOWNLIST 0x00000003u
+#define SS_LEFT 0x00000000u
+#define WS_TABSTOP 0x00010000u
+#define WS_VSCROLL 0x00200000u
+#define WS_EX_DLGMODALFRAME 0x00000001u
+#define WS_POPUPWINDOW (WS_POPUP | WS_BORDER | WS_SYSMENU)
+#define CB_ERR (-1)
+#define EM_SETSEL 0x00B1
+#define EM_SETLIMITTEXT 0x00C5
+#define COLOR_BTNFACE 15
+#define COLOR_WINDOW 5
+#define IDC_HAND MAKEINTRESOURCE(32649)
+
+typedef struct tagOPENFILENAMEA {
+	DWORD lStructSize;
+	HWND hwndOwner;
+	HINSTANCE hInstance;
+	LPCSTR lpstrFilter;
+	LPSTR lpstrCustomFilter;
+	DWORD nMaxCustFilter;
+	DWORD nFilterIndex;
+	LPSTR lpstrFile;
+	DWORD nMaxFile;
+	LPSTR lpstrFileTitle;
+	DWORD nMaxFileTitle;
+	LPCSTR lpstrInitialDir;
+	LPCSTR lpstrTitle;
+	DWORD Flags;
+	WORD nFileOffset;
+	WORD nFileExtension;
+	LPCSTR lpstrDefExt;
+	LPVOID lCustData;
+	DWORD dwHookProc;
+	LPCSTR lpTemplateName;
+} OPENFILENAMEA, *LPOPENFILENAMEA;
+typedef OPENFILENAMEA OPENFILENAME;
+typedef LPOPENFILENAMEA LPOPENFILENAME;
+#define OFN_FILEMUSTEXIST 0x00001000
+#define OFN_PATHMUSTEXIST 0x00000800
+#define OFN_EXPLORER 0x00080000
+#define OFN_HIDEREADONLY 0x00000004
+
 // ---- raw input ----
 #define RID_INPUT 0x10000003
 #define RID_HEADER 0x10000005
@@ -420,6 +482,37 @@ UINT GetRawInputData(HRAWINPUT hRawInput, UINT nCommand, LPVOID pData, UINT *pnS
 LRESULT DefWindowProcA(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam);
 LRESULT CallWindowProcA(WNDPROC pProc, HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam);
 LRESULT SendMessageA(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam);
+
+// The launcher surface: the launch dialog of main_win.cpp builds common
+// controls (STATIC, BUTTON, EDIT, COMBOBOX) as children and drives its own
+// message loop. dlgctrl.cpp implements this surface on SDL3 while its window
+// is up, and user32_sdl.cpp routes the matching calls there.
+HWND GetDlgItem(HWND hDlg, int nID);
+BOOL SetDlgItemTextA(HWND hDlg, int nID, LPCSTR pszText);
+#define SetDlgItemText SetDlgItemTextA
+int GetDlgItemTextA(HWND hDlg, int nID, LPSTR pszOut, int nOutLen);
+#define GetDlgItemText GetDlgItemTextA
+LRESULT SendDlgItemMessageA(HWND hDlg, int nID, UINT nMsg, WPARAM wParam, LPARAM lParam);
+#define SendDlgItemMessage SendDlgItemMessageA
+int GetWindowTextA(HWND hWnd, LPSTR pszOut, int nOutLen);
+#define GetWindowText GetWindowTextA
+int GetWindowTextLengthA(HWND hWnd);
+#define GetWindowTextLength GetWindowTextLengthA
+BOOL EnableWindow(HWND hWnd, BOOL bEnable);
+BOOL InvalidateRect(HWND hWnd, const RECT *pRect, BOOL bErase);
+BOOL GetMessageA(LPMSG pMsg, HWND hWnd, int nMin, int nMax);
+#define GetMessage GetMessageA
+BOOL PeekMessageA(LPMSG pMsg, HWND hWnd, int nMin, int nMax, UINT nRemove);
+#define PeekMessage PeekMessageA
+BOOL TranslateMessage(const MSG *pMsg);
+LRESULT DispatchMessageA(const MSG *pMsg);
+#define DispatchMessage DispatchMessageA
+void PostQuitMessage(int nResult);
+BOOL PostMessageA(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam);
+#define PostMessage PostMessageA
+BOOL GetOpenFileNameA(LPOPENFILENAMEA pOfn);
+#define GetOpenFileName GetOpenFileNameA
+#include "dlgctrl.h" // ma_dlg_* of the launcher, which main_win.cpp drives directly
 
 // GDI does not exist here. GetIconInfo returns FALSE and the other functions return no object,
 // so code that builds a cursor image from GDI bitmaps takes its failure path.
