@@ -263,7 +263,7 @@ cmake --build build -j8
 - The engine (`Lib/Fang2/dx`) drives D3D8 directly. On modern Windows the game
   runs fine through any D3D8-capable path; on Linux/Wine it runs WineD3D.
 
-### Linux build (x86_64, in progress)
+### Linux build (x86_64 and aarch64, in progress)
 
 The Linux build runs the same 64-bit port as the fork's macOS build: D3D8 goes
 through DXVK native on Vulkan, the window/input/audio layer is SDL3
@@ -287,9 +287,19 @@ cmake --build build/linux -j8
 RUNPATH `$ORIGIN`; the release zip ships `libdxvk_d3d8.so.0` and
 `libdxvk_d3d9.so.0` next to the binary. Run `./metalarms` for the launcher
 (same dialog as Windows: extract a disc image, master file, resolution and
-display, MSAA, fullscreen, mods, debug log, Start / Start Dev), or `-dev`,
-`-play`, `autorun` to skip it. Profiling symbols are kept, so a crash address
-resolves with `addr2line -f -e metalarms 0x<address>`.
+display, MSAA, fullscreen, mods, debug log, Start / Start Dev), or `-play`
+or `autorun` to skip it (`-dev` opens the same launcher in development mode).
+Profiling symbols are kept, so a crash address resolves with
+`addr2line -f -e metalarms 0x<address>`.
+
+The same tree builds for aarch64 Linux: point CMake at an aarch64 toolchain
+(with SDL3 for that target) and build DXVK native for `lib/aarch64-linux-gnu`
+into `build/deps/dxvk-install`; the result is `build/linux-aarch64/metalarms`
+with the same low 4 GB window (the non-PIE image links at 0x400000). The
+AArch64 port supplies the window-stack trampoline (`ma_window_CallOnStack`)
+and reads `uc_mcontext.pc`/`regs[29]` in the crash logger. The aarch64 build
+has only been checked to start up under emulation (window, DXVK on lavapipe);
+it has not been played on ARM hardware yet.
 
 ## Repository layout
 

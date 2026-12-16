@@ -513,6 +513,29 @@ __asm__(
 	"	ldp x29, x30, [sp], #32\n"
 	"	ret\n"
 );
+#elif defined(__aarch64__)
+// Linux aarch64 uses the ELF symbol name. The hint instruction is bti c: a NOP on
+// cores without branch target identification, and valid as the landing pad on cores
+// that use it. The stack pointer must stay 16-byte aligned, and _STACK_BYTES is.
+__asm__(
+	".text\n"
+	".globl ma_window_CallOnStack\n"
+	".p2align 2\n"
+	".type ma_window_CallOnStack, %function\n"
+	"ma_window_CallOnStack:\n"
+	"	hint #34\n"
+	"	stp x29, x30, [sp, #-32]!\n"
+	"	mov x29, sp\n"
+	"	str x19, [sp, #16]\n"
+	"	mov x19, sp\n"
+	"	mov sp, x0\n"
+	"	mov x0, x2\n"
+	"	blr x1\n"
+	"	mov sp, x19\n"
+	"	ldr x19, [sp, #16]\n"
+	"	ldp x29, x30, [sp], #32\n"
+	"	ret\n"
+);
 #elif defined(__x86_64__)
 // The System V ABI passes pStackTop in %rdi, pFcn in %rsi and pArg in %rdx. The
 // caller keeps the stack 16-byte aligned, so pStackTop is 16-byte aligned too

@@ -173,14 +173,21 @@ if(MA_LINUX)
   )
   set(MA_DXVK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/build/deps/dxvk-install" CACHE PATH
     "Install folder of DXVK native (tools/linux_dxvk.sh)")
+  # Pick the DXVK build matching the target, so a tree with both an x86_64 and
+  # an aarch64 install never links the other architecture's shared library.
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(MA_DXVK_LIB_DIR "${MA_DXVK_ROOT}/lib/aarch64-linux-gnu")
+  else()
+    set(MA_DXVK_LIB_DIR "${MA_DXVK_ROOT}/lib/x86_64-linux-gnu")
+  endif()
   find_library(MA_DXVK_D3D8 dxvk_d3d8
-    PATHS "${MA_DXVK_ROOT}/lib" "${MA_DXVK_ROOT}/lib/x86_64-linux-gnu" "${MA_DXVK_ROOT}/lib/aarch64-linux-gnu"
+    PATHS "${MA_DXVK_LIB_DIR}" "${MA_DXVK_ROOT}/lib"
     NO_DEFAULT_PATH REQUIRED)
   # d3d8 links d3d9. It is linked directly as well: the executable's $ORIGIN
   # run path finds its own direct dependencies only (a RUNPATH is not
   # transitive), and the release zip keeps both libraries beside it.
   find_library(MA_DXVK_D3D9 dxvk_d3d9
-    PATHS "${MA_DXVK_ROOT}/lib" "${MA_DXVK_ROOT}/lib/x86_64-linux-gnu" "${MA_DXVK_ROOT}/lib/aarch64-linux-gnu"
+    PATHS "${MA_DXVK_LIB_DIR}" "${MA_DXVK_ROOT}/lib"
     NO_DEFAULT_PATH REQUIRED)
   find_package(SDL3 REQUIRED CONFIG)
   # compat/posix comes first: its windows.h adds to the DXVK one with #include_next.

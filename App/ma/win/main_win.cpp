@@ -295,6 +295,11 @@ static void _CrashSignal( int nSignal, siginfo_t *pInfo, void *pContext )
 #elif defined(__aarch64__) && defined(__APPLE__)
 	unsigned long long nPC = pUser ? (unsigned long long)pUser->uc_mcontext->__ss.__pc : 0;
 	unsigned long long *pFrame = pUser ? (unsigned long long *)pUser->uc_mcontext->__ss.__fp : NULL;
+#elif defined(__aarch64__)
+	// Linux: x29 is the frame pointer and the frame record holds [x29, x30],
+	// the same pair the walk below expects on x86_64.
+	unsigned long long nPC = pUser ? (unsigned long long)pUser->uc_mcontext.pc : 0;
+	unsigned long long *pFrame = pUser ? (unsigned long long *)pUser->uc_mcontext.regs[29] : NULL;
 #else
 	unsigned long long nPC = 0;
 	unsigned long long *pFrame = NULL;
