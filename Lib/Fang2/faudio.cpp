@@ -85,7 +85,7 @@ void faudio_GetBankAttributes( FAudio_BankHandle_t oBankHandle, FAudio_BankInfo_
 	FASSERT_MSG( faudio_IsValidBankHandle( oBankHandle ), "[ FAUDIO ] Error: Invalid handle !!!" );
 	FASSERT_MSG( poBankInfo,                              "[ FAUDIO ] Error: NULL pointer !!!" );
 
-	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)oBankHandle;
+	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)fang_Ptr( oBankHandle );
 
 	fclib_strcpy( poBankInfo->szName, poBank->szName );
 	poBankInfo->uWaves = poBank->uWaves;
@@ -107,7 +107,7 @@ FAudio_WaveHandle_t faudio_GetWaveHandle( FAudio_BankHandle_t oBankHandle, cchar
 	FASSERT_MSG( *pszName,                                                    "[ FAUDIO ] Error: Zero length string !!!" );
 	FASSERT_MSG( ( FAUDIO_MAX_ASSET_NAME_LENGTH >= fclib_strlen( pszName ) ), "[ FAUDIO ] Error: Invalid bank name !!!" );
 
-	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)oBankHandle;
+	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)fang_Ptr( oBankHandle );
 	FDataWvbFile_Wave_t *poWave = (FDataWvbFile_Wave_t *)( (u32)poBank + sizeof( FDataWvbFile_Bank_t ) );
 
 	for( u32 uIndex = 0; uIndex < poBank->uWaves; ++uIndex, ++poWave ) {
@@ -133,7 +133,7 @@ FAudio_WaveHandle_t faudio_GetWaveHandle( FAudio_BankHandle_t oBankHandle, u32 u
 
 	FASSERT_MSG( faudio_IsValidBankHandle( oBankHandle ), "[ FAUDIO ] Error: Invalid handle !!!" );
 
-	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)( oBankHandle );
+	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)fang_Ptr( ( oBankHandle ) );
 
 	FASSERT_MSG( ( poBank->uWaves > uWaveIndex ), "[ FAUDIO ] Error: uWaveIndex invalid !!!" );
 
@@ -150,7 +150,7 @@ void faudio_GetWaveAttributes( FAudio_BankHandle_t oBankHandle, u32 uWaveIndex, 
 	FASSERT_MSG( faudio_IsValidBankHandle( oBankHandle ), "[ FAUDIO ] Error: Invalid handle !!!" );
 	FASSERT_MSG( poWaveInfo,                              "[ FAUDIO ] Error: NULL pointer !!!" );
 
-	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)( oBankHandle );
+	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)fang_Ptr( ( oBankHandle ) );
 
 	FASSERT_MSG( ( poBank->uWaves > uWaveIndex ), "[ FAUDIO ] Error: uWaveIndex invalid !!!" );
 
@@ -172,8 +172,8 @@ void faudio_GetWaveAttributes( FAudio_WaveHandle_t oWaveHandle, FAudio_WaveInfo_
 	FASSERT_MSG( faudio_IsValidWaveHandle( oWaveHandle ), "[ FAUDIO ] Error: Invalid handle !!!" );
 	FASSERT_MSG( poWaveInfo,                              "[ FAUDIO ] Error: NULL pointer !!!" );
 
-	FDataWvbFile_Wave_t *poWave = (FDataWvbFile_Wave_t *)oWaveHandle;
-	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)( poWave->oBankHandle );
+	FDataWvbFile_Wave_t *poWave = (FDataWvbFile_Wave_t *)fang_Ptr( oWaveHandle );
+	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)fang_Ptr( ( poWave->oBankHandle ) );
 
 	fclib_strcpy( poWaveInfo->szName, poWave->szName );
 

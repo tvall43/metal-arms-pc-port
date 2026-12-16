@@ -4348,7 +4348,7 @@ static BOOL _CopyImageToMipmap( FTexData_t *pTexData, const void *pSrcImage, FTe
 			return FALSE;
 		}
 
-		pSrcImage = (void *)( (u32)pSrcImage + ((nWidth * nHeight * _aTexelInfoTable[nTexFmt].nBitsPerTexel)>>3) );
+		pSrcImage = (void *)fang_Ptr( ( (u32)pSrcImage + ((nWidth * nHeight * _aTexelInfoTable[nTexFmt].nBitsPerTexel)>>3) ) );
 
 		nWidth >>= 1;
 		nHeight >>= 1;
@@ -4375,7 +4375,7 @@ static BOOL _CopyMipmapToImage( IDirect3DTexture8 *pD3DTexture, void *pDstImage,
 			return FALSE;
 		}
 
-		pDstImage = (void *)( (u32)pDstImage + nWidth*nHeight * (_aTexelInfoTable[nTexFmt].nBitsPerTexel>>3) );
+		pDstImage = (void *)fang_Ptr( ( (u32)pDstImage + nWidth*nHeight * (_aTexelInfoTable[nTexFmt].nBitsPerTexel>>3) ) );
 
 		nWidth >>= 1;
 		nHeight >>= 1;
@@ -4578,7 +4578,7 @@ BOOL _CopyImageToTexture( FTexData_t *pTexData, const void *pSrcImage, FTexFmt_e
 			return FALSE;
 		}
 		fang_MemZero( pTempMemory, nWorkingMemSize );
-		u8 *pAlignedTempMemory = (u8 *)FMATH_BYTE_ALIGN_UP( (u32)pTempMemory, 16 );
+		u8 *pAlignedTempMemory = (u8 *)fang_Ptr( FMATH_BYTE_ALIGN_UP( (u32)pTempMemory, 16 ) );
 
 		switch( _aTexelInfoTable[nTexFmt].nBitsPerTexel ) 
 		{

@@ -69,7 +69,7 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 
 	// Get the size of the non-disposable portion of the file (the portion that
 	// won't be converted into DX resources)
-	FDX8Mesh_t *pDX8Mesh = (FDX8Mesh_t *)((u32)pLoadMesh + (u32)pLoadMesh->pMeshIS);
+	FDX8Mesh_t *pDX8Mesh = (FDX8Mesh_t *)fang_Ptr( ((u32)pLoadMesh + (u32)pLoadMesh->pMeshIS) );
 	u32 nRetainBlockSize = pDX8Mesh->nDisposableOffset;
 
 	// Allocate memory for the new mesh:
@@ -81,8 +81,8 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 	}
 	fang_MemCopy( pNewMesh, pLoadMesh, nRetainBlockSize );
 
-	#define __FIXUP_NEW_MESH_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pNewMesh + (u32)pointer)
-	#define __FIXUP_LOAD_MESH_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pLoadMesh + (u32)pointer)
+	#define __FIXUP_NEW_MESH_POINTER( pointer, type )	if (pointer) pointer = (type *)fang_Ptr( ((u32)pNewMesh + (u32)pointer) )
+	#define __FIXUP_LOAD_MESH_POINTER( pointer, type )	if (pointer) pointer = (type *)fang_Ptr( ((u32)pLoadMesh + (u32)pointer) )
 
 	// Fixup FMesh_t pointers:
 	__FIXUP_NEW_MESH_POINTER( pNewMesh->aSeg, FMeshSeg_t );

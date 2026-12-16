@@ -48,8 +48,8 @@ typedef struct {
 } _FMemFile_t;
 
 // macros to go from handles to pointers
-#define _FH_2_HP( hFile )		( (FDataGamFile_Header_t *)hFile )
-#define _TH_2_TP( hTable )		( (FDataGamFile_Table_t *)hTable )
+#define _FH_2_HP( hFile )		( (FDataGamFile_Header_t *)fang_Ptr( hFile ) )
+#define _TH_2_TP( hTable )		( (FDataGamFile_Table_t *)fang_Ptr( hTable ) )
 // macros to go from pointers to handles
 #define _HP_2_FH( pHeader )		( (FGameDataFileHandle_t)pHeader )
 #define _TP_2_TH( pTable )		( (FGameDataTableHandle_t)pTable )
@@ -880,14 +880,14 @@ static BOOL _FixupPtrsAndValidateData( FDataGamFile_Header_t *pHeader ) {
 	
 	nBaseAddress = (u32)pHeader;
 	// fix up the header ptrs
-	pHeader->paTables = (FDataGamFile_Table_t *)( (u32)pHeader->paTables + nBaseAddress );
+	pHeader->paTables = (FDataGamFile_Table_t *)fang_Ptr( ( (u32)pHeader->paTables + nBaseAddress ) );
 	
 	pTable = pHeader->paTables;
 	
 	for( i=0; i < pHeader->nNumTables; i++ ) {
 		// fix up this table's ptrs
 		pTable[i].pszKeyString += nBaseAddress;
-		pTable[i].paFields = (FDataGamFile_Field_t *)( (u32)pTable[i].paFields + nBaseAddress );
+		pTable[i].paFields = (FDataGamFile_Field_t *)fang_Ptr( ( (u32)pTable[i].paFields + nBaseAddress ) );
 
 		for( j=0; j < pTable[i].nNumFields; j++ ) {
 			pField = &pTable[i].paFields[j];
@@ -897,7 +897,7 @@ static BOOL _FixupPtrsAndValidateData( FDataGamFile_Header_t *pHeader ) {
 			}
 			if( pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_WIDESTRING ) {
 				// fix up this field's wchar *
-				pField->pwszValue = (cwchar*) ( (u32)pField->pwszValue + nBaseAddress );
+				pField->pwszValue = (cwchar*)fang_Ptr( ( (u32)pField->pwszValue + nBaseAddress ) );
 			}
 		}		
 	}

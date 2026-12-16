@@ -1797,7 +1797,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 
 	////
 	//
-	HWND hWnd = (HWND)poInit->DX8ONLY_ohWnd;
+	HWND hWnd = (HWND)fang_Ptr( poInit->DX8ONLY_ohWnd );
 
 	DIDEVCAPS oDevCaps;
 	oDevCaps.dwSize = sizeof( DIDEVCAPS );

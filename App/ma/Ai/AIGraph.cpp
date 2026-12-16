@@ -1147,7 +1147,7 @@ CAIGraph::CAIGraph(void)
 #endif
 #if AIGRAPH_EDITOR_ENABLED
 
-	m_papszHazardNames =  new char*[255];
+	m_papszHazardNames =  new FPTR32( char )[255];
 	char* pMem = new char[255*MAX_HAZARD_NAME_LEN];
 	for (u32 i = 0; i < 255; i++)
 	{
@@ -1181,7 +1181,7 @@ CAIGraph::CAIGraph(u16 nPreAllocVerts, void* pMemory)
 #endif
 
 #if AIGRAPH_EDITOR_ENABLED
-	m_papszHazardNames =  new char*[255];
+	m_papszHazardNames =  new FPTR32( char )[255];
 	char* pMem = new char[255*MAX_HAZARD_NAME_LEN];
 	for (u32 i = 0; i < 255; i++)
 	{
@@ -1234,9 +1234,9 @@ BOOL CAIGraph::PointerizeBinaryData(void)
 {
 	m_paVerts = (GraphVert*) (((u8*)this) + sizeof(CAIGraph));
 	m_paPoi = (CGraphPoi*) ((u8*)m_paVerts + sizeof(GraphVert)*m_nNumVerts);
-	m_papszHazardNames = (char**) (((u8*)m_paPoi) + sizeof(CGraphPoi)*m_nNumPoi);
+	m_papszHazardNames = (FPTR32( char ) *) (((u8*)m_paPoi) + sizeof(CGraphPoi)*m_nNumPoi);
 
-	char* pSrc = (char*) (((u8*)m_papszHazardNames) + sizeof(cchar*)*m_nNumHazardNames);
+	char* pSrc = (char*) (((u8*)m_papszHazardNames) + sizeof(FPTR32( char ))*m_nNumHazardNames);
 	for (s32 i = 0; i < m_nNumHazardNames; i++)
 	{
 		m_papszHazardNames[i] = pSrc;
@@ -1508,7 +1508,7 @@ u32 CAIGraph::GetSizeOfBinaryData(void)
 	u32 nPoiSize = sizeof( CGraphPoi );
 	nBytes += (nVertSize * m_nNumVerts);
 	nBytes += (nPoiSize * m_nNumPoi);
-	nBytes += (sizeof(cchar*) * m_nNumHazardNames);
+	nBytes += (sizeof(FPTR32( char )) * m_nNumHazardNames);
 	
 	for (u32 i = 0; i < m_nNumHazardNames; i++)
 	{
@@ -1566,7 +1566,7 @@ BOOL CAIGraph::SaveToBinaryFile(FILE *pFileStream, BOOL bEndianFlip /*= FALSE*/)
 	}
 	if (nNumHazardNames)
 	{
-		fwrite( m_papszHazardNames, sizeof(cchar*) * nNumHazardNames, 1, pFileStream );	//write out the array of pointers to be re-pointerized at load
+		fwrite( m_papszHazardNames, sizeof(FPTR32( char )) * nNumHazardNames, 1, pFileStream );	//write out the array of pointers to be re-pointerized at load
 		for (i = 0; i < nNumHazardNames; i++)
 		{
 			fwrite(m_papszHazardNames[i], fclib_strlen(m_papszHazardNames[i])+1, 1, pFileStream);

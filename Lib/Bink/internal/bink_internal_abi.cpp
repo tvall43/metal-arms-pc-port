@@ -37,6 +37,13 @@
 #include "bink_audio.h"
 #include "bink_decoder.h"
 
+#if defined(__APPLE__) || defined(MA_LINUX)
+/* compat/posix/windows.h defines the min and max macros, and this file calls
+ * std::min and std::max. */
+#undef min
+#undef max
+#endif
+
 /* The game's log function (Lib/Fang2/fang.cpp) and its DirectSound device
  * (Lib/Fang2/dx/fdx8audio.cpp) live in the game, so declare them here. */
 extern int fang_DevPrintf(const char* format, ...);

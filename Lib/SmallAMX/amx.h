@@ -17,7 +17,7 @@
   /* The ISO C99 defines the int16_t and int_32t types. If the compiler got
    * here, these types are probably undefined.
    */
-  #if defined __LCC__ || defined LINUX
+  #if defined __LCC__ || defined LINUX || defined __APPLE__
     #include <stdint.h>
   #else
     typedef short int           int16_t;

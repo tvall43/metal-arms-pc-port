@@ -19,10 +19,18 @@
 
 #include "fang.h"
 
-#if FANG_PLATFORM_WIN		 //pgm. If you need to include mfc files, it is best to do it nearest the top of the file if possible.
+// The non-Windows builds run the game loop on the calling thread, as the Xbox
+// build does. The SDL window events of the compat layer are pumped from that thread.
+#if FANG_PLATFORM_WIN && !defined(__APPLE__) && !defined(MA_LINUX)
+	#define _GAMELOOP_HAS_OWN_THREAD	1
+#else
+	#define _GAMELOOP_HAS_OWN_THREAD	0
+#endif
+
+#if _GAMELOOP_HAS_OWN_THREAD		 //pgm. If you need to include mfc files, it is best to do it nearest the top of the file if possible.
 	#include "mfc.h"    // compat shim for the MFC CWinThread
 	#include <mmsystem.h>   // timeBeginPeriod(1) for the frame-rate cap wait
-#else
+#elif !defined(__APPLE__) && !defined(MA_LINUX)
 	#include <xtl.h>
 #endif
 
@@ -87,7 +95,7 @@ BOOL FLoop_bGamePaused;
 
 
 
-#if FANG_PLATFORM_WIN
+#if _GAMELOOP_HAS_OWN_THREAD
 	#define _SETUP_LOOP_EXIT	( WM_USER + 300 )
 
 	class CGameThread : public CWinThread
@@ -120,7 +128,7 @@ BEGIN_MESSAGE_MAP(CGameThread, CWinThread)
 	ON_THREAD_MESSAGE( _SETUP_LOOP_EXIT, OnSetupLoopExit )
 END_MESSAGE_MAP()
 
-#endif// FANG_PLATFORM_WIN
+#endif// _GAMELOOP_HAS_OWN_THREAD
 
 
 
@@ -156,7 +164,7 @@ static volatile BOOL _bGovernFrameRate;
 static volatile BOOL _bResetMode;
 static volatile f32 _fFrameRateCap = 0.0f;	// [Video] FrameRateCap while the governor is off, 0 = no limit
 
-#if FANG_PLATFORM_WIN
+#if _GAMELOOP_HAS_OWN_THREAD
 	static BOOL _bLoopSecsTimerRunning;
 	static u64 _nLoopSecsTimerStartTicks;
 
@@ -177,7 +185,7 @@ static volatile f32 _fFrameRateCap = 0.0f;	// [Video] FrameRateCap while the gov
 
 
 
-#if FANG_PLATFORM_WIN
+#if _GAMELOOP_HAS_OWN_THREAD
 	static void _ClearGameThreadState( void );
 #endif
 
@@ -189,7 +197,7 @@ static void _UpdateScaledBaseValues( void );
 BOOL floop_ModuleStartup( void ) {
 	FASSERT( !_bModuleInitialized );
 
-	#if FANG_PLATFORM_WIN
+	#if _GAMELOOP_HAS_OWN_THREAD
 		_pGameloopThread = NULL;
 	#endif
 
@@ -407,8 +415,7 @@ void floop_Reset( void ) {
 //-----------------------------------------------------------------------------------------------------------------
 // Gameloop functions:
 
-#if FANG_PLATFORM_WIN
-
+#if _GAMELOOP_HAS_OWN_THREAD
 #pragma optimize( "t", off )
 // Creates a gameloop thread, begins execution of it, and returns immediately.
 // If TRUE is returned, the gameloop thread was successfully created.
@@ -985,6 +992,10 @@ BOOL floop_InstallGameloop( FLoopInit_t *pFcnInit, FLoopMain_t *pFcnMain, FLoopT
 
 				fserver_Work();
 			#else
+				#if defined(__APPLE__) || defined(MA_LINUX)
+					ma_user32_PumpEvents();
+				#endif
+
 				if( !pFcnMain( FALSE, pParameter ) ) {
 					break;
 				}

@@ -67,7 +67,7 @@
 #include "gstring.h"
 
 cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams);
-extern AIBrain_TalkModeCB( u32 uTalkModeCBControl, void *pvData1, void *pvData2 );
+extern BOOL AIBrain_TalkModeCB( u32 uTalkModeCBControl, void *pvData1, void *pvData2 );
 
 
 AMX_NATIVE_INFO MAScriptTypes_aMAEventNatives[] =
@@ -582,14 +582,14 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindOutWorld(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsValid(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsValid", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	return((cell)(pE != NULL));
 }
 
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsNamed(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsNamed", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsNamed() : Passed in NULL entity.");
@@ -605,7 +605,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsNamed(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsBot(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsBot", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsBot() : Passed in NULL entity.");
@@ -618,7 +618,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsBot(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDoor(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsDoor", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsDoor() : Passed in NULL entity.");
@@ -631,7 +631,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDoor(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsMesh(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsMesh", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsMesh() : Passed in NULL entity.");
@@ -644,7 +644,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsMesh(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsSwitch(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsSwitch", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsSwitch() : Passed in NULL entity.");
@@ -657,7 +657,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsSwitch(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_EnableTripwire(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_EnableTripwire", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_EnableTripwire() : Passed in NULL entity.");
@@ -672,7 +672,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_EnableTripwire(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_AddToWorld(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_AddToWorld", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_AddToWorld() : Passed in NULL entity.");
@@ -695,7 +695,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_AddToWorld(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_RemoveFromWorld(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_RemoveFromWorld", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_RemoveFromWorld() : Passed in NULL entity.");
@@ -710,7 +710,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_RemoveFromWorld(AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsInWorld(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsInWorld", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsInWorld() : Passed in NULL entity.");
@@ -725,7 +725,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsInWorld(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTargetable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsTargetable", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsTargetable() : Passed in NULL entity.");
@@ -738,7 +738,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTargetable(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsHittable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsHittable", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsHittable() : Passed in NULL entity.");
@@ -751,7 +751,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsHittable(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsActionable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsActionable", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsActionable() : Passed in NULL entity.");
@@ -764,7 +764,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsActionable(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTripwire(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsTripwire", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsTripwire() : Passed in NULL entity.");
@@ -777,7 +777,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTripwire(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetNormHealth(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetNormHealth", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_SetNormHealth() : Passed in NULL entity.");
@@ -793,7 +793,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetNormHealth(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetNormHealth(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_GetNormHealth", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_GetNormHealth() : Passed in NULL entity.");
@@ -806,7 +806,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetNormHealth(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetTargetable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetTargetable", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_SetTargetable() : Passed in NULL entity.");
@@ -822,14 +822,14 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetTargetable(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SnapToE(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SnapToE", 2 );
-	CEntity *pE1 = (CEntity *)(aParams[1]);
+	CEntity *pE1 = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE1 == NULL)
 	{
 		SCRIPT_ERROR("E_SnapToE() : Passed in NULL entity #1.");
 		return((cell)(0));
 	}
 
-	CEntity *pE2 = (CEntity *)(aParams[2]);
+	CEntity *pE2 = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pE2 == NULL)
 	{
 		SCRIPT_ERROR("CMAST::E_SnapToE() : Passed in NULL entity #2.");
@@ -845,13 +845,13 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SnapToE(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_GetPos", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
 	}
 
-	CFVec3A *pVec = (CFVec3A *)(aParams[2]);
+	CFVec3A *pVec = (CFVec3A *)fang_Ptr( (aParams[2]) );
 	if(pVec == NULL)
 	{
 		return((cell)(0));
@@ -866,7 +866,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetPos(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_TouchOfDeath(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_TouchOfDeath", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );	  //the obj
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_TouchOfDeat() : Passed in null entity.");
@@ -884,7 +884,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_TouchOfDeath(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetDamageable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetDamageable", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );	  //the obj
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_SetDamageable() : Passed in null entity.");
@@ -903,7 +903,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetDamageable(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDamageable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsDamageable", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );	  //the obj
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_IsDamageable() : Passed in null entity.");
@@ -925,7 +925,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDamageable(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Blast(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_Blast", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );	  //the obj
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_Blast() : Passed in null entity.");
@@ -964,14 +964,14 @@ cell CMAST_EntityWrapper::E_DistanceBetween(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_DistanceBetween", 2 );
 
-	CEntity *pEA = (CEntity *)(aParams[1]);	
+	CEntity *pEA = (CEntity *)fang_Ptr( (aParams[1]) );	
 	if(pEA == NULL)
 	{
 		SCRIPT_ERROR("E_DistanceBetween() : first bot handle Passed in is null .");
 		return((cell)(-1));
 	}
 
-	CEntity *pEB = (CEntity *)(aParams[2]);	
+	CEntity *pEB = (CEntity *)fang_Ptr( (aParams[2]) );	
 	if(pEB == NULL)
 	{
 		SCRIPT_ERROR("E_DistanceBetween() : second bot handle Passed in is null .");
@@ -1015,7 +1015,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_AlarmNetFind(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOnAlarmNet(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_TurnOnAlarm", 2 );
-	CAlarmNet* pNet = (CAlarmNet*) (aParams[1]);	  //the alarmNetname
+	CAlarmNet* pNet = (CAlarmNet*)fang_Ptr( (aParams[1]) );	  //the alarmNetname
 	if(pNet == NULL)
 	{
 		SCRIPT_ERROR("E_TurnOnAlarm() : Passed in null alarm net handle.");
@@ -1025,10 +1025,10 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOnAlarmNet(AMX *pAMX, cell *aP
 	CFVec3A* pLoc = NULL;
 	if (aParams[2])
 	{
-		pLoc = &(((CEntity*) aParams[2])->MtxToWorld()->m_vPos);
+		pLoc = &(((CEntity*)fang_Ptr( aParams[2] ))->MtxToWorld()->m_vPos);
 	}
 
-	pNet->TurnOn((CEntity*) aParams[2], pLoc);
+	pNet->TurnOn((CEntity*)fang_Ptr( aParams[2] ), pLoc);
 	return((cell)(0));
 
 }
@@ -1037,7 +1037,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOnAlarmNet(AMX *pAMX, cell *aP
 cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOffAlarmNet(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_TurnOffAlarmNet", 1 );
-	CAlarmNet* pNet = (CAlarmNet*) (aParams[1]);	  //the alarmNetname
+	CAlarmNet* pNet = (CAlarmNet*)fang_Ptr( (aParams[1]) );	  //the alarmNetname
 	if(pNet == NULL)
 	{
 		SCRIPT_ERROR("E_TurnOnAlarm() : Passed in null alarm net handle.");
@@ -1053,7 +1053,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOffAlarmNet(AMX *pAMX, cell *a
 cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_IsAlarmNetOn(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsAlarmOn", 1 );
-	CAlarmNet* pNet = (CAlarmNet*) (aParams[1]);	  //the alarmNetname
+	CAlarmNet* pNet = (CAlarmNet*)fang_Ptr( (aParams[1]) );	  //the alarmNetname
 	if(pNet == NULL)
 	{
 		SCRIPT_ERROR("E_IsAlarmNetOn() : Passed in null alarm net handle.");
@@ -1105,7 +1105,7 @@ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_TurnOnSpawnNet(AMX *pAMX, cell *aP
 cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_GetSpawnNetDefCon(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetSpawnNetDefCon", 2 );
-	CSpawnNet* pNet = (CSpawnNet*) (aParams[1]);	  //the Net
+	CSpawnNet* pNet = (CSpawnNet*)fang_Ptr( (aParams[1]) );	  //the Net
 	if(pNet == NULL)
 	{
 		SCRIPT_ERROR("E_SetSpawnNetDefCon() : Passed in null spawn net handle.");
@@ -1119,7 +1119,7 @@ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_GetSpawnNetDefCon(AMX *pAMX, cell 
 cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SetSpawnNetDefCon(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetSpawnNetDefCon", 2 );
-	CSpawnNet* pNet = (CSpawnNet*) (aParams[1]);	  //the Net
+	CSpawnNet* pNet = (CSpawnNet*)fang_Ptr( (aParams[1]) );	  //the Net
 	if(pNet == NULL)
 	{
 		SCRIPT_ERROR("E_SetSpawnNetDefCon() : Passed in null spawn net handle.");
@@ -1141,7 +1141,7 @@ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SetSpawnNetDefCon(AMX *pAMX, cell 
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetExplodArmor(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetExplodArmor", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_SetExplodArmor() : Passed in null entity.");
@@ -1160,7 +1160,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetExplodArmor(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetFlameArmor(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetFlameArmor", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_SetFlameArmor() : Passed in null entity.");
@@ -1179,7 +1179,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetFlameArmor(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetBulletArmor(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetBulletArmor", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("E_SetBulletArmor() : Passed in null entity.");
@@ -1274,7 +1274,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Find(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_IsValid(AMX *pAMX, cell *aParams)
 {
 	// This simply checks to see if the CMeshEntity pointer is NULL.
-	return((CMeshEntity *)(aParams[1]) != NULL);
+	return((CMeshEntity *)fang_Ptr( (aParams[1]) ) != NULL);
 }
 
 // looks like this call is not exposed to .inc files and is not used -cjm
@@ -1294,7 +1294,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init1(AMX *pAMX, cell *aParams)
 	SCRIPT_CHECK_NUM_PARAMS( "ME_Init1", 2 );
 	// MeshEntities init by mesh name, so we need to get the name from the mesh
 	//   that the script passed in.
-	FMesh_t *pMesh = (FMesh_t *)(aParams[2]);
+	FMesh_t *pMesh = (FMesh_t *)fang_Ptr( (aParams[2]) );
 	CFMtx43A mtxTemp;
 	mtxTemp.Identity();
 
@@ -1304,7 +1304,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init1(AMX *pAMX, cell *aParams)
 	}
 
 
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if( pME == NULL )
 	{
 		SCRIPT_ERROR("ME_Init1() : First parameter was null." );
@@ -1325,7 +1325,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init2(AMX *pAMX, cell *aParams)
 	SCRIPT_CHECK_NUM_PARAMS( "ME_Init2", 3 );
 	// MeshEntities init by mesh name, so we need to get the name from the mesh
 	//   that the script passed in.
-	FMesh_t *pMesh = (FMesh_t *)(aParams[2]);
+	FMesh_t *pMesh = (FMesh_t *)fang_Ptr( (aParams[2]) );
 	CFMtx43A mtxTemp;
 	mtxTemp.Identity();
 
@@ -1334,7 +1334,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init2(AMX *pAMX, cell *aParams)
 		SCRIPT_ERROR("ME_Init2() : Second parameter was null." );
 	}
 
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if( pME == NULL )
 	{
 		SCRIPT_ERROR("ME_Init2() : First parameter was null." );
@@ -1360,7 +1360,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init2(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AnimSelect(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_AnimSelect", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_AnimSelect() : Null ME passed in.");
@@ -1384,7 +1384,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AnimSelect(AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimSpeed(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimSpeed", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_SetAnimSpeed() : Null ME passed in.");
@@ -1407,7 +1407,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimSpeed(AMX *pAMX, cell *a
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimSpeed(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_GetAnimSpeed", 1 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_GetAnimSpeed() : Null ME passed in.");
@@ -1430,7 +1430,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimSpeed(AMX *pAMX, cell *a
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimClamp(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimClamp", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_SetAnimClamp() : Null ME passed in.");
@@ -1454,7 +1454,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimClamp(AMX *pAMX, cell *a
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_EnableAnim(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_EnableAnim", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_EnableAnim() : Null ME passed in.");
@@ -1477,7 +1477,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_EnableAnim(AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetUnitAnimPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_GetUnitAnimPos", 1 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_GetUnitAnimPos() : Null ME passed in.");
@@ -1508,7 +1508,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetUnitAnimPos(AMX *pAMX, cell 
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_GetAnimPos", 1 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_GetAnimPos() : Null ME passed in.");
@@ -1538,7 +1538,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimPos(AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetUnitAnimPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetUnitAnimPos", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_SetUnitAnimPos() : Null ME passed in.");
@@ -1568,7 +1568,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetUnitAnimPos(AMX *pAMX, cell 
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimPos", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("ME_SetAnimPos() : Null ME passed in.");
@@ -1599,7 +1599,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimPos(AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAlwaysWork(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimPos", 2 );
-	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[1]) );
 	BOOL bAlways = (BOOL) !!(aParams[2]);
 
 	if(pME == NULL)
@@ -1737,7 +1737,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_RemoveFromWorld(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDeadOrDying(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsDeadOrDying", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	
 
 	return((cell) pBot->IsDeadOrDying());
@@ -1747,7 +1747,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDeadOrDying(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDead(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsDead", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	return((cell) pBot->IsDead());
 }
@@ -1766,7 +1766,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GetPlayer(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPosessed(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPosessed", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		return((cell)(0));
@@ -1779,7 +1779,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPosessed(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsRecruited(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsRecruited", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		return((cell)(0));
@@ -1792,8 +1792,8 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsRecruited(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Recruit(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Recruit", 2 );
-	CBot *pRecruiter = (CBot *)(aParams[1]);
-	CBot *pBot = (CBot *)(aParams[2]);
+	CBot *pRecruiter = (CBot *)fang_Ptr( (aParams[1]) );
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[2]) );
 	if( ( pRecruiter == NULL ) || ( pBot == NULL ) )
 	{
 		SCRIPT_ERROR("Bot_Recruit() : Passed in null bot.");
@@ -1807,7 +1807,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Recruit(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWait(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobWait", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_JobWait() : Passed in null bot.");
@@ -1830,7 +1830,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWait(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWaitAndLook(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobWaitAndLook", 3 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_JobWait() : Passed in null bot.");
@@ -1839,7 +1839,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWaitAndLook(AMX *pAMX, cell *aPara
 
 	if (pBot->IsInWorld())
 	{
-		CEntity* pLookAtEntity = (CEntity*) aParams[2];
+		CEntity* pLookAtEntity = (CEntity*)fang_Ptr( aParams[2] );
 		u32 uLookAtEntityGUID = 0;
 		if (pLookAtEntity)
 		{
@@ -1863,7 +1863,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWaitAndLook(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWander(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobWander", 8 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if (pBot->IsInWorld())
 	{
@@ -1880,7 +1880,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWander(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobPatrol(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobPatrol", 4 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_JobPatrol() : Passed in null bot.");
@@ -1905,7 +1905,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobPatrol(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GoalGotoPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GoalGotoPos", 5 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	u8 uDoReactions = FALSE;
 	u8 uGotoFlags = GOTOFLAG_NONE;
@@ -1930,7 +1930,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GoalGotoPos(AMX *pAMX, cell *aParams)
 	if (pBot->IsInWorld())
 	{													 
 		ai_AssignGoal_Goto(pBot->AIBrain(),				  
-							*((CFVec3A *)(aParams[2])),	  // Where                                                                                       
+							*((CFVec3A *)fang_Ptr( (aParams[2]) )),	  // Where                                                                                       
 							2,	   //fudge
 							(u8)(aParams[3]),			  // (0-100) Pct speed this unit should travel at (0 means goto should never change units speed) 
 							uGotoFlags);		
@@ -1983,9 +1983,9 @@ static void _MoveBoothGuardGoalIntoTripwire( CBot *pBot, CEntity *pEDest, CFVec3
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GotoE", 7 );
-	CBot *pBot = (CBot *)(aParams[1]);
-	CEntity *pEDest = (CEntity *)(aParams[2]);
-	CEntity *pELookAt = (CEntity *)(aParams[5]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
+	CEntity *pEDest = (CEntity *)fang_Ptr( (aParams[2]) );
+	CEntity *pELookAt = (CEntity *)fang_Ptr( (aParams[5]) );
 
 	if(pBot == NULL)
 	{
@@ -2060,8 +2060,8 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoEO(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GotoEO", 6 );
-	CBot *pBot = (CBot *)(aParams[1]);
-	CEntity *pEDest = (CEntity *)(aParams[2]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
+	CEntity *pEDest = (CEntity *)fang_Ptr( (aParams[2]) );
 
 	if(pBot == NULL)
 	{
@@ -2116,14 +2116,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoEO(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Attack(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Attack", 3 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_Attack() : Passed in null bot.");
 		return((cell)(0));
 	}
 
-	CEntity *pAttackee = (CEntity *)(aParams[2]);
+	CEntity *pAttackee = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pAttackee == NULL)
 	{
 		SCRIPT_ERROR("Bot_Attack() : Passed in null bot.");
@@ -2147,14 +2147,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Attack(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePt(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FacePt", 5 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_FacePt() : Passed in null bot.");
 		return((cell)(0));
 	}
 
-	CFVec3A *pvecPos = (CFVec3A *)(aParams[2]);
+	CFVec3A *pvecPos = (CFVec3A *)fang_Ptr( (aParams[2]) );
 	if(pvecPos == NULL)
 	{
 		SCRIPT_ERROR("Bot_FacePt() : Passed in null face pos.");
@@ -2178,14 +2178,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePt(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FaceE(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FaceE", 5 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_FaceE() : Passed in null bot.");
 		return((cell)(0));
 	}
 
-	CEntity *pELookAt = (CEntity *)(aParams[2]);
+	CEntity *pELookAt = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pELookAt == NULL)
 	{
 		SCRIPT_ERROR("Bot_FaceE() : Passed in null entity to look at.");
@@ -2227,7 +2227,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Talk(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Talk", 4 );
 
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL || !pBot->AIBrain())
 	{
 		SCRIPT_ERROR("Bot_Talk() : Passed in null bot.");
@@ -2242,7 +2242,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Talk(AMX *pAMX, cell *aParams)
 		pszStaticString = gstring_Main.FindString(szBTA);
 	}
 
-	CEntity *pELookAt = (CBot *)(aParams[3]);	
+	CEntity *pELookAt = (CBot *)fang_Ptr( (aParams[3]) );	
 
 	BOOL bStopFirst = aParams[4]!=0;
 
@@ -2265,7 +2265,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Talk(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePlayer(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FacePlayer", 4 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_FacePlayer() : Passed in null bot.");
@@ -2296,8 +2296,8 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePlayer(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FollowLeader(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FollowLeader", 3 );
-	CBot *pBot = (CBot *)(aParams[1]);	
-	CEntity *pLeader = (CBot *)(aParams[2]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
+	CEntity *pLeader = (CBot *)fang_Ptr( (aParams[2]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_FollowLeader() : Passed in null bot.");
@@ -2321,7 +2321,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FollowLeader(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_SetBuddyCtrl", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);	
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBot == NULL)
 	{
 		return((cell)(0));
@@ -2349,7 +2349,7 @@ cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetBaseSpeed(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_SetBaseSpeed", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_SetBaseSpeed() : Passed in null bot.");
@@ -2374,7 +2374,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetBaseSpeed(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOnPercep(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_TurnOnPercep", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_TurnOnPercep() : Passed in null bot.");
@@ -2398,7 +2398,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOnPercep(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOffPercep(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_TurnOffPercep", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_TurnOffPercep() : Passed in null bot.");
@@ -2422,7 +2422,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOffPercep(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UsePercep(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_UsePercep", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_UsePercep() : Passed in null bot.");
@@ -2446,7 +2446,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UsePercep(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IgnorePercep(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IgnorePercep", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_IgnorePercep() : Passed in null bot.");
@@ -2470,7 +2470,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IgnorePercep(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepOn(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPercepOn",2  );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_IsPercepOn() : Passed in null bot.");
@@ -2494,7 +2494,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepOn(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepInUse(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPercepInUse", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_IsPercepInUse() : Passed in null bot.");
@@ -2540,14 +2540,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountEnemiesNear(AMX *pAMX, cell *aPar
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_CountEnemiesNear", 3 );
 
-	CEntity *pB = (CEntity *)(aParams[1]);	
+	CEntity *pB = (CEntity *)fang_Ptr( (aParams[1]) );	
 	if((pB == NULL) || !pB->AIBrain())
 	{
 		SCRIPT_ERROR("Ai_CountEnemiesNear() : bot handle Passed in is not valid.");
 		return((cell)(-1));
 	}
 
-	CEntity *pE = (CEntity *)(aParams[2]);	
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[2]) );	
 	if((pE == NULL))
 	{
 		SCRIPT_ERROR("Ai_CountEnemiesNear() : Near Entity handle Passed in is not valid.");
@@ -2562,14 +2562,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountFriendsNear(AMX *pAMX, cell *aPar
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_CountFriendsNear", 3 );
 
-	CEntity *pB = (CEntity *)(aParams[1]);	
+	CEntity *pB = (CEntity *)fang_Ptr( (aParams[1]) );	
 	if((pB == NULL) || !pB->AIBrain())
 	{
 		SCRIPT_ERROR("Ai_CountFriendsNear() : bot handle Passed in is not valid.");
 		return((cell)(-1));
 	}
 
-	CEntity *pE = (CEntity *)(aParams[2]);	
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[2]) );	
 	if((pE == NULL))
 	{
 		SCRIPT_ERROR("Ai_CountFriendsNear() : Near Entity handle Passed in is not valid.");
@@ -2584,14 +2584,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_CanSeeBot(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_CanSeeBot", 2 );
 
-	CBot *pBotA = (CBot *)(aParams[1]);	
+	CBot *pBotA = (CBot *)fang_Ptr( (aParams[1]) );	
 	if(pBotA == NULL)
 	{
 		SCRIPT_ERROR("Bot_CanSeeBot() : first bot handle Passed in is null .");
 		return((cell)(0));
 	}
 
-	CEntity *pBotB = (CBot *)(aParams[2]);	
+	CEntity *pBotB = (CBot *)fang_Ptr( (aParams[2]) );	
 	if(pBotB == NULL)
 	{
 		SCRIPT_ERROR("Bot_CanSeeBot() : second bot handle Passed in is null .");
@@ -2623,7 +2623,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_CanSeeBot(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ClrAttackSpecs(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ClrAttackSpecs", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL || pBot->AIBrain() == NULL)
 	{
 		SCRIPT_ERROR("Bot_ClrAttackSpecs() : Passed in null bot, or brainless bot.");
@@ -2638,7 +2638,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ClrAttackSpecs(AMX *pAMX, cell *aPara
 
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetAttackSpecs( AMX *pAMX, cell *aParams)
 {
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL ||  pBot->AIBrain()==NULL)
 	{
 		SCRIPT_ERROR("Bot_SetAttackSpecs() : Passed in null bot, or brainless bot.");
@@ -2695,7 +2695,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PlayAnim(AMX *pAMX, cell *aParams)
 		return((cell)(0));
 	}
 	m_bIsAnimating = TRUE;
-	m_pbotAnimating = (CBot *)(aParams[1]);
+	m_pbotAnimating = (CBot *)fang_Ptr( (aParams[1]) );
 	if(m_pbotAnimating->UserAnim_GetCount() == 0)
 	{
 		SCRIPT_ERROR("Bot_PlayAnim() : Huh?  No room left to load an animation.");
@@ -2741,7 +2741,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UnfreezePlayer(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AttachAnim(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_AttachAnim", 3 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_AttachAnim() : Passed in null bot.");
@@ -2754,7 +2754,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AttachAnim(AMX *pAMX, cell *aParams)
 		return((cell)(0));
 	}
 
-	CFAnimInst *pAnimInst = (CFAnimInst *)(aParams[2]);
+	CFAnimInst *pAnimInst = (CFAnimInst *)fang_Ptr( (aParams[2]) );
 	if(pAnimInst == NULL)
 	{
 		SCRIPT_ERROR("Bot_AttachAnim() : Passed in null AnimInst.");
@@ -2774,7 +2774,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AttachAnim(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_DetachAnim(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_DetachAnim", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_DetachAnim() : Passed in null bot.");
@@ -2800,7 +2800,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_DetachAnim(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskUBody(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_MaskUBody", 3 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_MaskUBody() : Passed in null bot.");
@@ -2826,7 +2826,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskUBody(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskLBody(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_MaskLBody", 3 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 	if(pBot == NULL)
 	{
 		SCRIPT_ERROR("Bot_MaskLBody() : Passed in null bot.");
@@ -2855,7 +2855,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskLBody(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnAround( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_TurnAround", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -2890,7 +2890,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnAround( AMX *pAMX, cell *aParams 
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsTurnedAround( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsTurnedAround", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -2918,7 +2918,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsTurnedAround( AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SpotLightOn( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_SpotLightOn", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -2951,7 +2951,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SpotLightOn( AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomStartForming( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ZomStartForming", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -2987,7 +2987,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomStartForming( AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomFloatPieces( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ZomFloatPieces", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -3023,7 +3023,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomFloatPieces( AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomCollapse( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ZomCollapse", 1 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -3060,7 +3060,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomCollapse( AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PossessExit( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_PossessExit", 2 );
-	CBot *pBot = (CBot *)(aParams[1]);
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[1]) );
 
 	if( pBot == NULL )
 	{
@@ -3103,7 +3103,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_AcquireBTI( AMX *pAMX, cell *aParams 
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_ReleaseBTI( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_ReleaseBTI", 1 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
 	if(pBotTalk != NULL)
 	{
 		fdelete( pBotTalk );
@@ -3123,8 +3123,8 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_ReleaseBTI( AMX *pAMX, cell *aParams 
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_InitBTI( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_InitBTI", 3 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
-	CBot *pBot = (CBot *)(aParams[2]);
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[2]) );
 	char szBotTalkName[100];
 	FillStringFromCell(szBotTalkName, 99, pAMX, aParams[3]);
 
@@ -3158,8 +3158,8 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_InitBTI( AMX *pAMX, cell *aParams )
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_PlayBTI( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_PlayBTI", 2 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
-	CBot *pBot = (CBot *)(aParams[2]);
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
+	CBot *pBot = (CBot *)fang_Ptr( (aParams[2]) );
 
 	if(pBotTalk == NULL)
 	{
@@ -3184,7 +3184,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_PlayBTI( AMX *pAMX, cell *aParams )
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_IsBTIPlaying( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_IsBTIPlaying", 1 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
 
 	if(pBotTalk == NULL)
 	{
@@ -3201,7 +3201,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_IsBTIPlaying( AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudio2D( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_SetAudio2D", 1 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
 
 	if(pBotTalk == NULL)
 	{
@@ -3222,7 +3222,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudio2D( AMX *pAMX, cell *aParams 
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudioRadius( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_SetAudioRadius", 2 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
 
 	if(pBotTalk == NULL)
 	{
@@ -3243,7 +3243,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudioRadius( AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_DuckAudWhenPlay( AMX *pAMX, cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_DuckAudWhenPly", 2 );
-	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
+	CBotTalkInst *pBotTalk = (CBotTalkInst*)fang_Ptr( aParams[1] );
 
 	if(pBotTalk == NULL)
 	{
@@ -3277,7 +3277,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Acquire(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Release(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotBlink_Release", 1 );
-	CBotGlitch *pBot = (CBotGlitch *)(aParams[1]);
+	CBotGlitch *pBot = (CBotGlitch *)fang_Ptr( (aParams[1]) );
 	fdelete(pBot);
 
 	return((cell)(0));
@@ -3286,13 +3286,13 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Release(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Init1(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotBlink_Init1", 2 );
-	CBotGlitch *pBot = (CBotGlitch *)(aParams[1]);
+	CBotGlitch *pBot = (CBotGlitch *)fang_Ptr( (aParams[1]) );
 	FASSERT(pBot != NULL);
 
 	CFMtx43A mtxTemp;
 	mtxTemp.Identity();
 
-	CFVec3A *pvecPos = (CFVec3A *)(aParams[2]);
+	CFVec3A *pvecPos = (CFVec3A *)fang_Ptr( (aParams[2]) );
 	mtxTemp.m_vPos = *pvecPos;
 
 	pBot->Create(-1, FALSE, "ScriptBot", &mtxTemp, "default");
@@ -3395,7 +3395,7 @@ static void _TEMPDoorLog( CDoorEntity *pDE, const char *pszOp, s32 nReq, s32 nRe
 cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GotoPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_GotoPos", 2 );
-	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
+	CDoorEntity *pDE = (CDoorEntity *)fang_Ptr( (aParams[1]) );
 	if(pDE == NULL)
 	{
 		SCRIPT_ERROR("Door_GotoPos() : Passed in null door.");
@@ -3419,7 +3419,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GotoPos(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_GetUnitPos", 1 );
-	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
+	CDoorEntity *pDE = (CDoorEntity *)fang_Ptr( (aParams[1]) );
 	if(pDE == NULL)
 	{
 		SCRIPT_ERROR("Door_GetUnitPos() : Passed in null door.");
@@ -3438,7 +3438,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPos(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPosMap(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_GetUnitPosMap", 1 );
-	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
+	CDoorEntity *pDE = (CDoorEntity *)fang_Ptr( (aParams[1]) );
 	if(pDE == NULL)
 	{
 		SCRIPT_ERROR("Door_GetUnitPosMap() : Passed in null door.");
@@ -3451,7 +3451,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPosMap(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SetLock(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_SetLock", 2 );
-	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
+	CDoorEntity *pDE = (CDoorEntity *)fang_Ptr( (aParams[1]) );
 	if(pDE == NULL)
 	{
 		SCRIPT_ERROR("Door_SetLock() : Passed in null door.");
@@ -3466,7 +3466,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SetLock(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SnapToPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_SnapToPos", 2 );
-	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
+	CDoorEntity *pDE = (CDoorEntity *)fang_Ptr( (aParams[1]) );
 	if(pDE == NULL)
 	{
 		SCRIPT_ERROR("Door_SnapToPos() : Passed in null door.");
@@ -3505,7 +3505,7 @@ cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points1_Init1(AMX *pAMX, cell *aPa
 	}
 	CESpline *pSE = (CESpline *)(pE);
 
-	CFV3OPointPath1 *pVO = (CFV3OPointPath1 *)(aParams[1]);
+	CFV3OPointPath1 *pVO = (CFV3OPointPath1 *)fang_Ptr( (aParams[1]) );
 	FASSERT(pVO != NULL);
 
 	f32 fTotalTime = ConvertCellToF32(aParams[3]);
@@ -3540,7 +3540,7 @@ cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points2_Init1(AMX *pAMX, cell *aPa
 	}
 	CESpline *pSE = (CESpline *)(pE);
 
-	CFV3OPointPath2 *pVO = (CFV3OPointPath2 *)(aParams[1]);
+	CFV3OPointPath2 *pVO = (CFV3OPointPath2 *)fang_Ptr( (aParams[1]) );
 	FASSERT(pVO != NULL);
 
 	f32 fTotalTime = ConvertCellToF32(aParams[3]);
@@ -3565,7 +3565,7 @@ cell AMX_NATIVE_CALL CMAST_QuatObjWrapper::FQuatSLERP_Init1(AMX *pAMX, cell *aPa
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatSLERP_Init1", 5 );
 	// Get 
-	CFQuatSLERP *pQO = (CFQuatSLERP *)(aParams[1]);
+	CFQuatSLERP *pQO = (CFQuatSLERP *)fang_Ptr( (aParams[1]) );
 	if(pQO == NULL)
 	{
 		SCRIPT_ERROR("FQuatSLERP_Init1() : Passed in NULL FQuatSLERP.");
@@ -3573,7 +3573,7 @@ cell AMX_NATIVE_CALL CMAST_QuatObjWrapper::FQuatSLERP_Init1(AMX *pAMX, cell *aPa
 	}
 
 	// Get the starting entity...
-	CEntity *pE1 = (CEntity *)(aParams[2]);
+	CEntity *pE1 = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pE1 == NULL)
 	{
 		SCRIPT_ERROR("FQuatSLERP_Init1() : Passed in NULL entity #1.");
@@ -3581,7 +3581,7 @@ cell AMX_NATIVE_CALL CMAST_QuatObjWrapper::FQuatSLERP_Init1(AMX *pAMX, cell *aPa
 	}
 
 	// Get the ending entity...
-	CEntity *pE2 = (CEntity *)(aParams[3]);
+	CEntity *pE2 = (CEntity *)fang_Ptr( (aParams[3]) );
 	if(pE2 == NULL)
 	{
 		SCRIPT_ERROR("FQuatSLERP_Init1() : Passed in NULL entity #2.");
@@ -3755,8 +3755,8 @@ cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Init(AMX *pAMX, cell *aParams)
 		SCRIPT_ERROR("CAM_INIT called twice. Call CAM_Deactivate first");
 	}
 
-	m_pCamInfo->m_pPosObj = (CFVec3AObj *)(aParams[1]);
-	m_pCamInfo->m_pQuatObj = (CFQuatObj *)(aParams[2]);
+	m_pCamInfo->m_pPosObj = (CFVec3AObj *)fang_Ptr( (aParams[1]) );
+	m_pCamInfo->m_pQuatObj = (CFQuatObj *)fang_Ptr( (aParams[2]) );
 	m_pCamInfo->m_fHalfFOV = FMATH_DEG2RAD(ConvertCellToF32(aParams[3]));
 
 	m_bCamInitted = TRUE;
@@ -3881,7 +3881,7 @@ cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_Start(AMX *pAMX, cell *aParam
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_Start", 1 );
 
-	CFCamAnimInst* pCamAnimInst = ( CFCamAnimInst* ) aParams[1];
+	CFCamAnimInst* pCamAnimInst = ( CFCamAnimInst* )fang_Ptr( aParams[1] );
 	if( !pCamAnimInst ) {
 		SCRIPT_ERROR("CamAnim_Start() : Passed in a NULL CamAnimHandle.");
 		return((cell)(0));
@@ -3903,7 +3903,7 @@ cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx(AMX *pAMX, cell *aPar
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_Start", 2 );
 
-	CFCamAnimInst* pCamAnimInst = ( CFCamAnimInst* ) aParams[1];
+	CFCamAnimInst* pCamAnimInst = ( CFCamAnimInst* )fang_Ptr( aParams[1] );
 	if( !pCamAnimInst ) {
 		SCRIPT_ERROR("CamAnim_Start() : Passed in a NULL CamAnimHandle.");
 		return((cell)(0));
@@ -3925,7 +3925,7 @@ cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx2(AMX *pAMX, cell *aPa
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_Start", 3 );
 
-	CFCamAnimInst* pCamAnimInst = ( CFCamAnimInst* ) aParams[1];
+	CFCamAnimInst* pCamAnimInst = ( CFCamAnimInst* )fang_Ptr( aParams[1] );
 	if( !pCamAnimInst ) {
 		SCRIPT_ERROR("CamAnim_Start() : Passed in a NULL CamAnimHandle.");
 		return((cell)(0));
@@ -4137,7 +4137,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_AcquireETimer( AMX *pAMX, cell *aParams 
 
 cell AMX_NATIVE_CALL CMAST_Timer::Timer_ReleaseETimer( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_ReleaseETimer", 1 );
-	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *) aParams[1];
+	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *)fang_Ptr( aParams[1] );
 
 	if( pETimer ) {
 		//make sure this timer is acquired
@@ -4156,7 +4156,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_ReleaseETimer( AMX *pAMX, cell *aParams 
 
 cell AMX_NATIVE_CALL CMAST_Timer::Timer_SetETimer( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_SetETimer", 2 );
-	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *) aParams[1];
+	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *)fang_Ptr( aParams[1] );
 	f32 fDuration = ConvertCellToF32(aParams[2]);
 
 	if( pETimer ) {
@@ -4175,7 +4175,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_SetETimer( AMX *pAMX, cell *aParams ) {
 
 cell AMX_NATIVE_CALL CMAST_Timer::Timer_ShowIcon( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_ShowIcon", 1 );
-	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *) aParams[1];
+	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *)fang_Ptr( aParams[1] );
 
 	if( pETimer ) {
 		//make sure the timer is acquired
@@ -4240,7 +4240,7 @@ void CMAST_Timer::CheckPointRestore( void ) {
 // goodie bag functions don't appear to be exposed to scripters... -cjm
 cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4259,7 +4259,7 @@ cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4278,7 +4278,7 @@ cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4289,7 +4289,7 @@ cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4300,7 +4300,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4311,7 +4311,7 @@ cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4322,7 +4322,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4333,7 +4333,7 @@ cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4344,7 +4344,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4355,7 +4355,7 @@ cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4366,7 +4366,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL GB_SetGoodieProb(AMX *pAMX, cell *aParams)
 {
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		return((cell)(0));
@@ -4641,7 +4641,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientSFX(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_SetAmbientSFX", 2 );
 
-	CEntity *pE = ( CEntity * )(aParams[1]);
+	CEntity *pE = ( CEntity * )fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Audio_SetAmbientSFX : Passed in NULL entity.");
@@ -4664,7 +4664,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientSFX(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetAmbientSFX", 1 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if( pE == NULL )
 	{
 		SCRIPT_ERROR("Audio_GetAmbientSFX : Passed in NULL entity.");
@@ -4681,7 +4681,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientVol(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_SetAmbientVol", 2 );
 
-	CEntity *pE = ( CEntity * )(aParams[1]);
+	CEntity *pE = ( CEntity * )fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Audio_SetAmbientVol : Passed in NULL entity.");
@@ -4701,7 +4701,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientVol(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetAmbientVol", 1 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if( pE == NULL )
 	{
 		SCRIPT_ERROR("Audio_GetAmbientVol : Passed in NULL entity.");
@@ -4719,7 +4719,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientRad(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_SetAmbientRad", 2 );
 
-	CEntity *pE = ( CEntity * )(aParams[1]);
+	CEntity *pE = ( CEntity * )fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Audio_SetAmbientRad : Passed in NULL entity.");
@@ -4739,7 +4739,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientRad(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetAmbientRad", 1 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if( pE == NULL )
 	{
 		SCRIPT_ERROR("Audio_GetAmbientRad : Passed in NULL entity.");
@@ -4755,7 +4755,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_PlayAmbient(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_PlayAmbient", 1 );
 
-	CEntity *pEntity = (CEntity *)(aParams[1]);
+	CEntity *pEntity = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pEntity == NULL)
 	{
 		SCRIPT_ERROR("Audio_PlayAmbient() : Entity handle null." );
@@ -4772,7 +4772,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_StopAmbient(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_StopAmbient", 1 );
 
-	CEntity *pEntity = (CEntity *)(aParams[1]);
+	CEntity *pEntity = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pEntity == NULL)
 	{
 		SCRIPT_ERROR("Audio_StopAmbient() : Entity handle Null." );
@@ -4924,7 +4924,7 @@ cell AMX_NATIVE_CALL CMAST_Particle::Particle_Find(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_Particle::Particle_Start(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Particle_Start", 1 );
-	CEntity *pEntity = (CEntity *)(aParams[1]);
+	CEntity *pEntity = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pEntity == NULL)
 	{
 		SCRIPT_ERROR("Particle_Start() : Entity handle null." );
@@ -4947,7 +4947,7 @@ cell AMX_NATIVE_CALL CMAST_Particle::Particle_Start(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_Particle::Particle_Stop(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Particle_Stop", 1 );
-	CEntity *pEntity = (CEntity *)(aParams[1]);
+	CEntity *pEntity = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pEntity == NULL)
 	{
 		SCRIPT_ERROR("Particle_Stop() : Entity handle null." );
@@ -4982,7 +4982,7 @@ cell AMX_NATIVE_CALL CMAST_Checkpoint::Checkpoint_Save(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_Checkpoint::Checkpoint_Save2(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Checkpoint_Save2", 1 );
-	CESphere *pESphere = (CESphere *)(aParams[1]);
+	CESphere *pESphere = (CESphere *)fang_Ptr( (aParams[1]) );
 	BOOL bResult;
 	bResult = checkpoint_Save( 1, TRUE, pESphere );
 	return( (cell) bResult );
@@ -5100,7 +5100,7 @@ cell AMX_NATIVE_CALL CMAST_GameWrapper::Misc_SetValue(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Find(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_Find", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Tack_Find() : Passed in NULL entity.");
@@ -5132,7 +5132,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Find(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetHealth(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetHealth", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_GetHealth() : Passed in NULL tack.");
@@ -5150,7 +5150,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetHealth(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetHealth(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_SetHealth", 2 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_SetHealth() : Passed in NULL tack.");
@@ -5169,7 +5169,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetHealth(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetArmorProf(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_SetArmorProf", 2 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_SetArmorProf() : Passed in NULL tack.");
@@ -5197,7 +5197,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetArmorProf(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Enable(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_Enable", 2 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_Enable() : Passed in NULL tack.");
@@ -5216,7 +5216,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Enable(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Remove(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_Remove", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_Remove() : Passed in NULL tack.");
@@ -5237,14 +5237,14 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Remove(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityStat(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_ToEntityStat", 2 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_ToEntityStat() : Passed in NULL tack.");
 		return(cell)0;
 	}
 
-	CEntity *pE = (CEntity *)(aParams[2]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Tack_ToEntityStat() : Passed in NULL entity.");
@@ -5265,14 +5265,14 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityStat(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityDyn(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_ToEntityDyn", 2 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_ToEntityDyn() : Passed in NULL tack.");
 		return(cell)0;
 	}
 
-	CEntity *pE = (CEntity *)(aParams[2]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Tack_ToEntityDyn() : Passed in NULL entity.");
@@ -5291,7 +5291,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityDyn(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToPos(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_ToPos", 4 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_ToPos() : Passed in NULL tack.");
@@ -5316,7 +5316,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToPos(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetRange(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_SetRange", 3 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_SetRange() : Passed in NULL tack.");
@@ -5338,7 +5338,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetRange(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_IsEnabled(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_IsEnabled", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_IsEnabled() : Passed in NULL tack.");
@@ -5355,7 +5355,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_IsEnabled(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMin(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetRangeMin", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_GetRangeMin() : Passed in NULL tack.");
@@ -5372,7 +5372,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMin(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMax(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetRangeMax", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_GetRangeMax() : Passed in NULL tack.");
@@ -5390,7 +5390,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMax(AMX *pAMX, cell *aParam
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetSnapped2Me(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetSnapped2Me", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_GetSnapped2Me() : Passed in NULL tack.");
@@ -5407,7 +5407,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetSnapped2Me(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetPhysEntity(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetPhysEntity", 1 );
-	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
+	CFVerletTack *pTack = (CFVerletTack *)fang_Ptr( aParams[1] );
 	if(pTack == NULL)
 	{
 		SCRIPT_ERROR("Tack_GetPhysEntity() : Passed in NULL tack.");
@@ -5431,7 +5431,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetPhysEntity(AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Reset(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Reset", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_Reset() : Passed in NULL entity.");
@@ -5456,7 +5456,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Reset(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Freeze(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Freeze", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_Freeze() : Passed in NULL entity.");
@@ -5483,7 +5483,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Freeze(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Kickstart(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Kickstart", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_Kickstart() : Passed in NULL entity.");
@@ -5509,7 +5509,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Kickstart(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Sleep(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Sleep", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_Sleep() : Passed in NULL entity.");
@@ -5536,7 +5536,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Sleep(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetDampening(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_SetDampening", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_SetDampening() : Passed in NULL entity.");
@@ -5568,7 +5568,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetDampening(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetPrimeSecs(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_SetPrimeSecs", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_SetPrimeSecs() : Passed in NULL entity.");
@@ -5597,7 +5597,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetPrimeSecs(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetGravity(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_SetGravity", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_SetGravity() : Passed in NULL entity.");
@@ -5623,7 +5623,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetGravity(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsFrozen(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_IsFrozen", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_IsFrozen() : Passed in NULL entity.");
@@ -5647,7 +5647,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsFrozen(AMX *pAMX, cell *aParams)
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsSleeping(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_IsSleeping", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_IsSleeping() : Passed in NULL entity.");
@@ -5670,7 +5670,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsSleeping(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetDampening(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetDampening", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_GetDampening() : Passed in NULL entity.");
@@ -5693,7 +5693,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetDampening(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetPrimeSecs(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetPrimeSecs", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_GetPrimeSecs() : Passed in NULL entity.");
@@ -5716,7 +5716,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetPrimeSecs(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetGravity(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetGravity", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_GetGravity() : Passed in NULL entity.");
@@ -5739,7 +5739,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetGravity(AMX *pAMX, cell *aParams
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTackCount(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetTackCount", 1 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_GetTackCount() : Passed in NULL entity.");
@@ -5762,7 +5762,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTackCount(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTack(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetTack", 2 );
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("Phys_GetTack() : Passed in NULL entity.");
@@ -5789,7 +5789,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Init(AMX *pAMX, cell *aPar
 	SCRIPT_CHECK_NUM_PARAMS( "SActor_Init", 5);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_Init -- Passed in NULL SplineActor Handle");
@@ -5806,7 +5806,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Init(AMX *pAMX, cell *aPar
 		return((cell)(0));
 	}
 
-	CMeshEntity *pME = (CMeshEntity *)(aParams[4]);
+	CMeshEntity *pME = (CMeshEntity *)fang_Ptr( (aParams[4]) );
 	if(pME == NULL)
 	{
 		SCRIPT_ERROR("SActor_Init(): Passed in a NULL meshentity.");
@@ -5830,7 +5830,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_SetTimePos(AMX *pAMX, cell
 	SCRIPT_CHECK_NUM_PARAMS( "SActor_SetTimePos", 2);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_SetTimePos -- Passed in NULL SplineActor Handle");
@@ -5855,7 +5855,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_GetTimePos(AMX *pAMX, cell
 	SCRIPT_CHECK_NUM_PARAMS( "SActor_GetTimePos", 1);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_GetTimePos -- Passed in NULL SplineActor Handle");
@@ -5872,7 +5872,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Reset(AMX *pAMX, cell *aPa
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Reset", 2);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_Reset -- Passed in NULL SplineActor Handle");
@@ -5894,7 +5894,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Start(AMX *pAMX, cell *aPa
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Start", 1);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_Start -- Passed in NULL SplineActor Handle");
@@ -5914,7 +5914,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Stop(AMX *pAMX, cell *aPar
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Stop", 1);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_Stop -- Passed in NULL SplineActor Handle");
@@ -5934,7 +5934,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_IsDone(AMX *pAMX, cell *aP
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Start", 1);
 
 	//FIRST, VALIDATE ALL THE PARAMETERS
-	CSplineActor *pSplineActor = ( CSplineActor* ) aParams[1];
+	CSplineActor *pSplineActor = ( CSplineActor* )fang_Ptr( aParams[1] );
 	if( !pSplineActor )
 	{
 		SCRIPT_ERROR("SActor_IsDone -- Passed in NULL SplineActor Handle");
@@ -6055,8 +6055,8 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPath(AMX *pAMX, cell *aPar
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_SetPath", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
-	CESpline *pSpline = (CESpline *) aParams[2];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
+	CESpline *pSpline = (CESpline *)fang_Ptr( aParams[2] );
 
 	if( pVehicle == NULL )
 	{
@@ -6093,7 +6093,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_ClearPath(AMX *pAMX, cell *aP
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_ClearPath", 1 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 
 	if( pVehicle == NULL )
 	{
@@ -6119,8 +6119,8 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPlayer(AMX *pAMX, cell *aP
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_SetPlayer", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
-	CBot *pBot = (CBot*) aParams[2];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
+	CBot *pBot = (CBot*)fang_Ptr( aParams[2] );
 
 	if( pVehicle == NULL )
 	{
@@ -6163,8 +6163,8 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerGun(AMX *pAMX, cell *aP
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_PlayerGun", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
-	CBot *pBot = (CBot*) aParams[2];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
+	CBot *pBot = (CBot*)fang_Ptr( aParams[2] );
 
 	if( pVehicle == NULL )
 	{
@@ -6208,7 +6208,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerDrive(AMX *pAMX, cell *
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_PlayerDrive", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 	BOOL bDriveable = (BOOL) !!aParams[2];
 
 	if( pVehicle == NULL )
@@ -6234,7 +6234,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_Driveable(AMX *pAMX, cell *aP
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_Driveable", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 	BOOL bDriveable = (BOOL) !!aParams[2];
 
 	if( pVehicle == NULL )
@@ -6260,7 +6260,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_MaxSpeed(AMX *pAMX, cell *aPa
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_MaxSpeed", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 	s32 nSpeed = (s32) aParams[2];
 
 	if( pVehicle == NULL )
@@ -6294,7 +6294,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectDriver(AMX *pAMX, cell *
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_EjectDriver", 1 );
 	CVehicle::StationStatus_e eStatus;
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 
 	if( pVehicle == NULL )
 	{
@@ -6332,7 +6332,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectGunner(AMX *pAMX, cell *
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_EjectGunner", 1 );
 	CVehicle::StationStatus_e eStatus;
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 
 	if( pVehicle == NULL )
 	{
@@ -6369,7 +6369,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GetSpeed(AMX *pAMX, cell *aPa
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_GetSpeed", 1 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 
 	if( pVehicle == NULL )
 	{
@@ -6397,7 +6397,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_DriverExit(AMX *pAMX, cell *a
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_DriverExit", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 
 	if( pVehicle == NULL )
 	{
@@ -6422,7 +6422,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GunnerExit(AMX *pAMX, cell *a
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_GunnerExit", 2 );
 
-	CVehicle *pVehicle = (CVehicle *) aParams[1];
+	CVehicle *pVehicle = (CVehicle *)fang_Ptr( aParams[1] );
 
 	if( pVehicle == NULL )
 	{
@@ -6475,14 +6475,14 @@ cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion(AMX *pAMX, cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FX_Explosion", 2 );
 
-	FExplosion_GroupHandle_t hExplosionGroup = (FExplosion_GroupHandle_t)(aParams[1]);
+	FExplosion_GroupHandle_t hExplosionGroup = (FExplosion_GroupHandle_t)fang_Ptr( (aParams[1]) );
 	if(hExplosionGroup == FEXPLOSION_INVALID_HANDLE)
 	{
 		SCRIPT_ERROR("FX_Explosion() : Passed in null explosion handle.");
 		return((cell)(0));
 	}
 
-	CEntity *pE = (CEntity *)(aParams[2]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[2]) );
 	if(pE == NULL)
 	{
 		SCRIPT_ERROR("FX_Explosion() : Passed in null entity.");
@@ -6628,7 +6628,7 @@ cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_IsInInventory(AMX *pAMX, cell *aPara
 cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_RumbleShake( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_RumbleShake", 2 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 
 	if( pE == NULL ) {
 		SCRIPT_ERROR( "Deb_RumbleShake() : Passed in NULL entity." );
@@ -6653,7 +6653,7 @@ cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_RumbleShake( AMX *pAMX, cell *aPar
 cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_GetRumbleShake( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_GetRumbleShake", 1 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 
 	if( pE == NULL ) {
 		SCRIPT_ERROR( "Deb_GetRumbleShake() : Passed in NULL entity." );
@@ -6676,7 +6676,7 @@ cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_GetRumbleShake( AMX *pAMX, cell *a
 cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_SetAutoShake( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_SetAutoShake", 3 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 
 	if( pE == NULL ) {
 		SCRIPT_ERROR( "Deb_SetAutoShake() : Passed in NULL entity." );
@@ -6700,7 +6700,7 @@ cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_SetAutoShake( AMX *pAMX, cell *aPa
 cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_Shake( AMX *pAMX, cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_Shake", 2 );
 
-	CEntity *pE = (CEntity *)(aParams[1]);
+	CEntity *pE = (CEntity *)fang_Ptr( (aParams[1]) );
 
 	if( pE == NULL ) {
 		SCRIPT_ERROR( "Deb_Shake() : Passed in NULL entity." );

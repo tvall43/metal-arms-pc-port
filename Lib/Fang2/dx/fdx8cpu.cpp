@@ -187,6 +187,22 @@ static void _GetIntelInfo( void ) {
 
 	fang_MemZero( &FCpu_IntelInfo, sizeof(FCpu_Intel_Info_t) );
 
+#if defined(__APPLE__) || defined(MA_LINUX)
+	// arm64 has no CPUID instruction. The fields below are the ones that the startup code of
+	// Fang tests, and the macOS build provides each of them: the performance counter stands in
+	// for the time stamp counter, and the compat headers stand in for the SSE functions.
+	FCpu_IntelInfo.nCpuCode = FCPU_INTEL_CPUCODE_P3;
+	FCpu_IntelInfo.bSupports_CPUID = TRUE;
+	FCpu_IntelInfo.CPUID.nMaxCPUIDInputValue = 1;
+	FCpu_IntelInfo.CPUID.CPUID1.bBuiltInFPU = TRUE;
+	FCpu_IntelInfo.CPUID.CPUID1.bTimeStampCounter = TRUE;
+	FCpu_IntelInfo.CPUID.CPUID1.bConditionalMOVCMPInstructions = TRUE;
+	FCpu_IntelInfo.CPUID.CPUID1.bMMXTechnology = TRUE;
+	FCpu_IntelInfo.CPUID.CPUID1.bSIMDTechnology = TRUE;
+	FCpu_IntelInfo.bSIMDSupportedByOS = TRUE;
+	return;
+#endif
+
 	if( !_IsCPUIDInstructionSupported() ) {
 		// CPUID instruction is NOT supported...
 
@@ -429,7 +445,12 @@ static void _CPUID( u32 nInputEAX, _CpuidInfo_t *pCpuidInfo ) {
 	// push/pop of ebx, which the i386 PIC register makes awkward under GCC).
 	// __cpuid is the compiler intrinsic for exactly this instruction.
 	int regs[4];
+#if defined(__APPLE__) || defined(MA_LINUX)
+	// _GetIntelInfo() does not call this function in the macOS build.
+	regs[0] = regs[1] = regs[2] = regs[3] = 0;
+#else
 	__cpuid( regs, (int)nInputEAX );
+#endif
 	nEAX = (u32)regs[0];
 	nEBX = (u32)regs[1];
 	nECX = (u32)regs[2];
@@ -488,6 +509,17 @@ static BOOL _IsCPUAn80386( void ) {
 // Returns the RDTSC frequency in Hz if successful.
 // Returns 0.0f if the frequency could not be determined.
 static float _MeasureFreqRDTSC( void ) {
+#if defined(__APPLE__) || defined(MA_LINUX)
+	// fdx8timer.cpp reads the performance counter in place of RDTSC in the macOS build, so the
+	// RDTSC frequency is the frequency of that counter.
+	LARGE_INTEGER nCounterFreq;
+
+	if( !QueryPerformanceFrequency( &nCounterFreq ) ) {
+		return 0.0f;
+	}
+
+	return (float)nCounterFreq.QuadPart;
+#else
 	LARGE_INTEGER LargeInt0, LargeInt1;	// Variables for High-Resolution Performance Counter reads
 	LARGE_INTEGER nCountFreq;			// High Resolution Performance Counter frequency
 
@@ -628,4 +660,5 @@ static float _MeasureFreqRDTSC( void ) {
 	}
 
 	return 1000000.0f * (float)nTotalCycles / (float)nTotalTicks;
+#endif
 }

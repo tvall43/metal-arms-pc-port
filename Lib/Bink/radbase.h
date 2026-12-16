@@ -293,8 +293,14 @@
 
     #define S8 signed char
     #define U8 unsigned char
-    #define U32 unsigned long
-    #define S32 signed long
+    #if defined(__LP64__)
+      // A long has 8 bytes in a 64-bit macOS build, and the Bink structures need 4-byte fields.
+      #define U32 unsigned int
+      #define S32 signed int
+    #else
+      #define U32 unsigned long
+      #define S32 signed long
+    #endif
     #define F32 float
     #define F64 double
 

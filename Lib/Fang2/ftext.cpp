@@ -585,9 +585,9 @@ FTextError_e ftext_Install( void )
 	{
 		//// Fixup ( offsets -> pointers ).
 		//
-		_poFontsHead->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)( (u32)_poFontsHead->paoLetterBuckets + (u32)_poFontsHead );
-		_poFontsHead->paoBucketLetters = (FDataFntFile_BucketLetter_t *)( (u32)_poFontsHead->paoBucketLetters + (u32)_poFontsHead );
-		_poFontsHead->paoFntLetters = (FDataFntFile_Letter_t *)( (u32)_poFontsHead->paoFntLetters + (u32)_poFontsHead );
+		_poFontsHead->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)fang_Ptr( ( (u32)_poFontsHead->paoLetterBuckets + (u32)_poFontsHead ) );
+		_poFontsHead->paoBucketLetters = (FDataFntFile_BucketLetter_t *)fang_Ptr( ( (u32)_poFontsHead->paoBucketLetters + (u32)_poFontsHead ) );
+		_poFontsHead->paoFntLetters = (FDataFntFile_Letter_t *)fang_Ptr( ( (u32)_poFontsHead->paoFntLetters + (u32)_poFontsHead ) );
 		//
 		////
 
@@ -935,7 +935,7 @@ FTextArea_t *ftext_GetAttributes( const FTextAreaHandle_t ohArea )
 
 	if( ohArea )
 	{
-		return &( ((_FTextArea_t *)ohArea)->oAttributes );
+		return &( ((_FTextArea_t *)fang_Ptr( ohArea ))->oAttributes );
 	}
 	else
 	{
@@ -953,7 +953,7 @@ void ftext_SetAttributes( const FTextAreaHandle_t ohArea, const FTextArea_t *poA
 
 	if( ohArea )
 	{
-		((_FTextArea_t *)ohArea)->oAttributes = *poArea;
+		((_FTextArea_t *)fang_Ptr( ohArea ))->oAttributes = *poArea;
 	}
 	else
 	{
@@ -1690,7 +1690,7 @@ void _InitializeWorkingVarsBasedOnPrintfType( const _FTextPrintf_e oType,
 
 	if( _FTEXT_PRINTF_AREA_ONLY == oType )
 	{
-		_poTempArea = ( ohArea ? (_FTextArea_t *)ohArea : _poAreasHead );
+		_poTempArea = ( ohArea ? (_FTextArea_t *)fang_Ptr( ohArea ) : _poAreasHead );
 
 		// Save the viewport boundaries for later border drawing
 		_poTempArea->oVpRect = pVP->ScreenCorners;
@@ -1714,7 +1714,7 @@ void _InitializeWorkingVarsBasedOnPrintfType( const _FTextPrintf_e oType,
 	}
 	else if( _FTEXT_PRINTF_AREA_AND_XY == oType )
 	{
-		_poTempArea = ( ohArea ? (_FTextArea_t *)ohArea : _poAreasHead );
+		_poTempArea = ( ohArea ? (_FTextArea_t *)fang_Ptr( ohArea ) : _poAreasHead );
 
 		// Save the viewport boundaries for later border drawing
 		_poTempArea->oVpRect = pVP->ScreenCorners;
@@ -2552,9 +2552,9 @@ FTextError_e ftext_Load( FDataFntFile_Handle_t ohFont, cchar *pszName )
 
 	//// Fixup ( offsets -> pointers ).
 	//
-	poNewFont->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)( (u32)poNewFont->paoLetterBuckets + (u32)poNewFont );
-	poNewFont->paoBucketLetters = (FDataFntFile_BucketLetter_t *)( (u32)poNewFont->paoBucketLetters + (u32)poNewFont );
-	poNewFont->paoFntLetters = (FDataFntFile_Letter_t *)( (u32)poNewFont->paoFntLetters + (u32)poNewFont );
+	poNewFont->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)fang_Ptr( ( (u32)poNewFont->paoLetterBuckets + (u32)poNewFont ) );
+	poNewFont->paoBucketLetters = (FDataFntFile_BucketLetter_t *)fang_Ptr( ( (u32)poNewFont->paoBucketLetters + (u32)poNewFont ) );
+	poNewFont->paoFntLetters = (FDataFntFile_Letter_t *)fang_Ptr( ( (u32)poNewFont->paoFntLetters + (u32)poNewFont ) );
 	//
 	////
 

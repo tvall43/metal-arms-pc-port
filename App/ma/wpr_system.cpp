@@ -3150,15 +3150,15 @@ BOOL wpr_system_CreateLoadHeading( u8 nLevelNum,
 			// single player
 			FASSERT( nLevelNum < _MenuState.PLSelectInfo.nNumLevels );
 			
-			pwszTag = _MenuState.PLSelectInfo.papwzNames[nLevelNum];
-			pwszLoc = _MenuState.PLSelectInfo.papwzLocations[nLevelNum];		
+			pwszTag = (cwchar *)_MenuState.PLSelectInfo.papwzNames[nLevelNum];
+			pwszLoc = (cwchar *)_MenuState.PLSelectInfo.papwzLocations[nLevelNum];		
 
 		} else if( nLevelNum < (LEVEL_SINGLE_PLAYER_COUNT + _ProfileMPMapCount()) ) {
 			// multiplayer level
 			nLevelNum -= LEVEL_SINGLE_PLAYER_COUNT;
 			FASSERT( nLevelNum < _MenuState.MLLevelSelectInfo.nNumLevels );
 
-			pwszTag = _MenuState.MLLevelSelectInfo.papwzNames[nLevelNum];
+			pwszTag = (cwchar *)_MenuState.MLLevelSelectInfo.papwzNames[nLevelNum];
 		}
 	} else {
 		// the wrappers aren't loaded...we will need to load the correct csv file so that we can get

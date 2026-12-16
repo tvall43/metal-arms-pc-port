@@ -402,7 +402,7 @@ BOOL CFScriptSystem::RegisterEventListener(EventListenerCallback_t *pfcnNotify, 
 
 void CFScriptSystem::SetNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
 {
-	CFEventListener *pEL = (CFEventListener *)(hListenerHandle);
+	CFEventListener *pEL = (CFEventListener *)fang_Ptr( (hListenerHandle) );
 	FASSERT(pEL >= &(m_paEventListenerList[0]));
 	FASSERT(pEL < &(m_paEventListenerList[m_uNumEventListeners]));
 
@@ -413,7 +413,7 @@ void CFScriptSystem::SetNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
 
 void CFScriptSystem::StopNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
 {
-	CFEventListener *pEL = (CFEventListener *)(hListenerHandle);
+	CFEventListener *pEL = (CFEventListener *)fang_Ptr( (hListenerHandle) );
 	FASSERT(pEL >= &(m_paEventListenerList[0]));
 	FASSERT(pEL < &(m_paEventListenerList[m_uNumEventListeners]));
 
@@ -424,7 +424,7 @@ void CFScriptSystem::StopNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
 
 void CFScriptSystem::SetDisableForListener(u32 hListenerHandle, BOOL bDisable)
 {
-	CFEventListener *pEL = (CFEventListener *)(hListenerHandle);
+	CFEventListener *pEL = (CFEventListener *)fang_Ptr( (hListenerHandle) );
 	FASSERT(pEL >= &(m_paEventListenerList[0]));
 	FASSERT(pEL < &(m_paEventListenerList[m_uNumEventListeners]));
 

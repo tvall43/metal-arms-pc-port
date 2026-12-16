@@ -9,11 +9,11 @@ void BuilderHelp_SetDefaults(void* pBuilder, InterpretTableDataSpec *paItableDat
 	u32 i;
 	for (i = 0; i <	uNumItableFields; i++)
 	{
-		paItableDataSpec[i].data.pData = (void*) ((u32)pBuilder + paItableDataSpec[i].uDataOffset);
+		paItableDataSpec[i].data.pData = (void*)fang_Ptr( ((u32)pBuilder + paItableDataSpec[i].uDataOffset) );
 
 		if (paItableDataSpec[i].uTrackGroupBoolOffset != NO_TRACKGROUPEDBOOLOFFSET)
 		{
-		   paItableDataSpec[i].pTrackGroupBool = (BOOL*) ((u32)pBuilder + (paItableDataSpec[i].uTrackGroupBoolOffset));
+		   paItableDataSpec[i].pTrackGroupBool = (BOOL*)fang_Ptr( ((u32)pBuilder + (paItableDataSpec[i].uTrackGroupBoolOffset)) );
 		   *(paItableDataSpec[i].pTrackGroupBool) = FALSE;
 		}
 		else

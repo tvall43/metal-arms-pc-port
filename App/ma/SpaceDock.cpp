@@ -637,7 +637,7 @@ void CSpaceDock::_EventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1,
 		return;
 	}
 
-	CEntity *pE = (CEntity *)(uEventData2);
+	CEntity *pE = (CEntity *)fang_Ptr( (uEventData2) );
 	FASSERT(pE != NULL);
 	if(pE == s_pESwitch)
 	{

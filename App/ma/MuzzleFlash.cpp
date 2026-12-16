@@ -374,7 +374,7 @@ BOOL CMuzzleFlash::AddFlash_Card3D(MuzzleFlash_GroupHandle_t hGroup, const CFVec
 		return(FALSE);
 	}
 
-	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)fang_Ptr( hGroup );
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{
@@ -406,7 +406,7 @@ BOOL CMuzzleFlash::AddFlash_CardPosterZ(MuzzleFlash_GroupHandle_t hGroup, const 
 		return(FALSE);
 	}
 
-	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)fang_Ptr( hGroup );
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{
@@ -438,7 +438,7 @@ BOOL CMuzzleFlash::AddFlash_CardPosterXY(MuzzleFlash_GroupHandle_t hGroup, const
 		return(FALSE);
 	}
 
-	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)fang_Ptr( hGroup );
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{
@@ -467,7 +467,7 @@ BOOL CMuzzleFlash::AddFlash_Mesh3D(MuzzleFlash_GroupHandle_t hGroup, const CFVec
 		return(FALSE);
 	}
 
-	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)fang_Ptr( hGroup );
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{

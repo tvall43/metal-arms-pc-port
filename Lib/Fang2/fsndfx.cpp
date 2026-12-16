@@ -150,7 +150,7 @@ u32 fsndfx_GetNumFxsInBank( FSndFx_BankHandle_t hBank ) {
 		return 0;
 	}
 	// see if hBank is even loaded anymore
-	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)hBank;
+	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)fang_Ptr( hBank );
 	if( pHeader->nKey >= _MAX_LOADED_SFX_BANKS ||
 		(u32)pHeader != (u32)_apBanks[pHeader->nKey] ) {
 		// this is a valid bank handle
@@ -167,7 +167,7 @@ FSndFx_FxHandle_t fsndfx_GetFxHandle( FSndFx_BankHandle_t hBank, u32 nFxIndex ) 
 		return FSNDFX_INVALID_FX_HANDLE;
 	}
 	// see if hBank is even loaded anymore
-	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)hBank;
+	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)fang_Ptr( hBank );
 	if( pHeader->nKey >= _MAX_LOADED_SFX_BANKS ||
 		(u32)pHeader != (u32)_apBanks[pHeader->nKey] ) {
 		// this is a valid bank handle
@@ -528,21 +528,21 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 	FData_SFxBank_Seq_t *pSeq;
 	FData_SFxBank_PlayCmd_t *pPlay;
 	u32 nBaseAddress = (u32)pLoadedBase;
-	pHeader->pszBankName = (cchar *)_CONVERT_OFFSET_TO_PTR( pHeader->pszBankName, nBaseAddress );
-	pHeader->paSeqs = (FData_SFxBank_Seq_t *)_CONVERT_OFFSET_TO_PTR( pHeader->paSeqs, nBaseAddress );
+	pHeader->pszBankName = (cchar *)fang_Ptr( _CONVERT_OFFSET_TO_PTR( pHeader->pszBankName, nBaseAddress ) );
+	pHeader->paSeqs = (FData_SFxBank_Seq_t *)fang_Ptr( _CONVERT_OFFSET_TO_PTR( pHeader->paSeqs, nBaseAddress ) );
 
 	pSeq = pHeader->paSeqs;
 	for( i=0; i < pHeader->nNumSFx; i++ ) {
-		pSeq[i].pszName = (cchar *)_CONVERT_OFFSET_TO_PTR( pSeq[i].pszName, nBaseAddress );
-		pSeq[i].paCmds = (FData_SFxBank_Cmd_t *)_CONVERT_OFFSET_TO_PTR( pSeq[i].paCmds, nBaseAddress );
+		pSeq[i].pszName = (cchar *)fang_Ptr( _CONVERT_OFFSET_TO_PTR( pSeq[i].pszName, nBaseAddress ) );
+		pSeq[i].paCmds = (FData_SFxBank_Cmd_t *)fang_Ptr( _CONVERT_OFFSET_TO_PTR( pSeq[i].paCmds, nBaseAddress ) );
 
 		for( j=0; j < pSeq[i].nNumCmds; j++ ) {
-			pSeq[i].paCmds[j].pCmdData = (void *)_CONVERT_OFFSET_TO_PTR( pSeq[i].paCmds[j].pCmdData, nBaseAddress );
+			pSeq[i].paCmds[j].pCmdData = (void *)fang_Ptr( _CONVERT_OFFSET_TO_PTR( pSeq[i].paCmds[j].pCmdData, nBaseAddress ) );
 			
 			if( pSeq[i].paCmds[j].nCmdType == FDATA_SFXBANK_CMD_TYPE_PLAY ) {
 				pPlay = (FData_SFxBank_PlayCmd_t *)pSeq[i].paCmds[j].pCmdData;
 		
-				pPlay->pszWavName = (cchar *)_CONVERT_OFFSET_TO_PTR( pPlay->pszWavName, nBaseAddress );
+				pPlay->pszWavName = (cchar *)fang_Ptr( _CONVERT_OFFSET_TO_PTR( pPlay->pszWavName, nBaseAddress ) );
 			}
 		}
 	}

@@ -165,17 +165,17 @@ FINLINE FHeapFrame_t CFHeap::GetFrame( u32 nHeapNum ) {
 	FASSERT( m_nHeapBytes );
 	FASSERT( nHeapNum < 2 );
 
-	return (FHeapFrame_t)m_anHeap[nHeapNum];
+	return (FHeapFrame_t)fang_Ptr( m_anHeap[nHeapNum] );
 }
 
 FINLINE FHeapFrame_t CFHeap::GetFrameHeap0( void ) {
 	FASSERT( m_nHeapBytes );
-	return (FHeapFrame_t)m_anHeap[0];
+	return (FHeapFrame_t)fang_Ptr( m_anHeap[0] );
 }
 
 FINLINE FHeapFrame_t CFHeap::GetFrameHeap1( void ) {
 	FASSERT( m_nHeapBytes );
-	return (FHeapFrame_t)m_anHeap[1];
+	return (FHeapFrame_t)fang_Ptr( m_anHeap[1] );
 }
 
 

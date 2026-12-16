@@ -555,12 +555,12 @@ static BOOL _TEMPMDSeen( const void *pKey, char cBranch )
 	}
 	for ( i = 0; i < 1024; i++ )
 	{
-		if ( _s_apTEMPMDKey[i] == NULL ) { _s_apTEMPMDKey[i] = pKey; _s_acTEMPMDBranch[i] = cBranch; _s_anTEMPMDFrame[i] = FVid_nFrameCounter; return FALSE; }
+		if ( _s_apTEMPMDKey[i] == NULL ) { _s_apTEMPMDKey[i] = (void *)pKey; _s_acTEMPMDBranch[i] = cBranch; _s_anTEMPMDFrame[i] = FVid_nFrameCounter; return FALSE; }
 	}
 	memset( _s_apTEMPMDKey, 0, sizeof(_s_apTEMPMDKey) );
 	memset( _s_acTEMPMDBranch, 0, sizeof(_s_acTEMPMDBranch) );
 	memset( _s_anTEMPMDFrame, 0, sizeof(_s_anTEMPMDFrame) );
-	_s_apTEMPMDKey[0] = pKey;
+	_s_apTEMPMDKey[0] = (void *)pKey;
 	_s_acTEMPMDBranch[0] = cBranch;
 	_s_anTEMPMDFrame[0] = FVid_nFrameCounter;
 	return FALSE;
@@ -913,7 +913,7 @@ static void _TEMPMatProbe( const char *pPass, const char *pName, s32 nMatIdx, FM
 	FDX8_pDev->GetRenderState( D3DRS_ZFUNC, &nZ );
 	FDX8_pDev->GetRenderState( D3DRS_ZWRITEENABLE, &nZw );
 	FDX8_pDev->GetRenderState( D3DRS_CULLMODE, &nCull );
-	FDX8_pDev->GetTexture( 0, &pT0 );
+	FDX8_pDev->GetTexture( 0, (IDirect3DBaseTexture8 **)&pT0 );
 	//R71: the two things left that can make a wire black even with dst forced white.
 	//The final colour is 2*texture*dst, so a black texture still yields black; and the
 	//material/mesh tint is the plausible source of the red the user expects.
@@ -949,7 +949,7 @@ static void _TEMPMatProbe( const char *pPass, const char *pName, s32 nMatIdx, FM
 		DEVPRINTF( "[ma] TEMP matprobe f%u %s %s mat=%d lsh=%u ssh=%u spsh=%u mflags=0x%04x dbias=%u ps=%p t0=%s t0wh=%ux%u | ab=%u s=%u d=%u at=%u af=%u aref=%u z=%u zw=%u cull=%u atten=%d\r\n",
 			(unsigned)FVid_nFrameCounter, pPass, pName, (int)nMatIdx,
 			(unsigned)pMtl->nLightShaderIdx, (unsigned)pMtl->nSurfaceShaderIdx, (unsigned)pMtl->nSpecularShaderIdx,
-			(unsigned)pMtl->nMtlFlags, (unsigned)pMtl->nDepthBiasLevel, (void *)nPS,
+			(unsigned)pMtl->nMtlFlags, (unsigned)pMtl->nDepthBiasLevel, (void *)fang_Ptr( nPS ),
 			pT0 ? ( pT0Name ? pT0Name : "<NOT-IN-REGISTRY>" ) : "<NULL>", nW0, nH0,
 			nAb, nS, nD, nAt, nAf, nAre, nZ, nZw, nCull,
 			( fsh_GetAttenMap() != NULL ) ? 1 : 0 );
@@ -1185,7 +1185,7 @@ static void _TEMPMDLog( const char *pPass, char cBranch, const void *pKey, const
 	D3DMATRIX Wm;
 	//R49: per-material dedupe key so every material of a mesh samples the
 	//pass (the old key collapsed multiple materials into one 600f sample).
-	if ( _TEMPMDSeen( (const void *)( (u32)(UINT_PTR)pKey ^ (u32)nMatIdx ), cBranch ) ) { return; }
+	if ( _TEMPMDSeen( (const void *)fang_Ptr( ( (u32)(UINT_PTR)pKey ^ (u32)nMatIdx ) ), cBranch ) ) { return; }
 
 	//R50: fixture-coords lockon -- the user pinned three fixtures with the
 	//debug cam: platform missing its floor in front of the elevator
@@ -1350,7 +1350,7 @@ static void _TEMPMDLog( const char *pPass, char cBranch, const void *pKey, const
 	if ( _TEMPFF( pName ) && cBranch == 'd' )
 	{
 		LPDIRECT3DTEXTURE8 pTEMPDXTex = NULL;
-		FDX8_pDev->GetTexture( 0, &pTEMPDXTex );
+		FDX8_pDev->GetTexture( 0, (IDirect3DBaseTexture8 **)&pTEMPDXTex );
 		if ( pTEMPDXTex == NULL && _s_pTEMPSurfDXTex ) { pTEMPDXTex = (LPDIRECT3DTEXTURE8)_s_pTEMPSurfDXTex; } //R51: force nulled the device bind; use the pre-force stash
 		if ( pTEMPDXTex )
 		{
@@ -1511,7 +1511,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			FDX8_pDev->GetTexture( 1, &_s_pTEMPSavedTex1 );
 			for ( nTEMPStageF = 0; nTEMPStageF < 4; nTEMPStageF++ )
 			{
-				FDX8_pDev->GetTextureStageState( 0, _s_anTEMPTSS[nTEMPStageF], &_s_anTEMPSavedTSS[nTEMPStageF] );
+				FDX8_pDev->GetTextureStageState( 0, (D3DTEXTURESTAGESTATETYPE)_s_anTEMPTSS[nTEMPStageF], &_s_anTEMPSavedTSS[nTEMPStageF] );
 			}
 			FDX8_pDev->GetRenderState( D3DRS_TEXTUREFACTOR, &_s_nTEMPSavedTF );
 			//R70: culling is no longer part of this force -- R69 folded both changes
@@ -1522,7 +1522,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			FDX8_pDev->SetTexture( 1, NULL );
 			for ( nTEMPStageF = 0; nTEMPStageF < 4; nTEMPStageF++ )
 			{
-				FDX8_pDev->SetTextureStageState( 0, _s_anTEMPTSS[nTEMPStageF], (nTEMPStageF & 1) ? D3DTA_TFACTOR : D3DTOP_SELECTARG1 );
+				FDX8_pDev->SetTextureStageState( 0, (D3DTEXTURESTAGESTATETYPE)_s_anTEMPTSS[nTEMPStageF], (nTEMPStageF & 1) ? D3DTA_TFACTOR : D3DTOP_SELECTARG1 );
 			}
 			FDX8_pDev->SetRenderState( D3DRS_TEXTUREFACTOR, 0xFFFFFFFF );
 			FDX8_pDev->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
@@ -1729,7 +1729,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 		FDX8_pDev->SetTexture( 1, _s_pTEMPSavedTex1 );
 		for ( nTEMPStageR2 = 0; nTEMPStageR2 < 4; nTEMPStageR2++ )
 		{
-			FDX8_pDev->SetTextureStageState( 0, _s_anTEMPTSS[nTEMPStageR2], _s_anTEMPSavedTSS[nTEMPStageR2] );
+			FDX8_pDev->SetTextureStageState( 0, (D3DTEXTURESTAGESTATETYPE)_s_anTEMPTSS[nTEMPStageR2], _s_anTEMPSavedTSS[nTEMPStageR2] );
 		}
 		FDX8_pDev->SetRenderState( D3DRS_TEXTUREFACTOR, _s_nTEMPSavedTF );
 		FDX8_pDev->SetRenderState( D3DRS_ALPHABLENDENABLE, _s_nTEMPSavedAbEnable );
@@ -2170,7 +2170,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		FDX8_pDev->SetTexture( 1, _s_pTEMPSavedTex1 );
 		for ( nTEMPStageR = 0; nTEMPStageR < 4; nTEMPStageR++ )
 		{
-			FDX8_pDev->SetTextureStageState( 0, _s_anTEMPTSS[nTEMPStageR], _s_anTEMPSavedTSS[nTEMPStageR] );
+			FDX8_pDev->SetTextureStageState( 0, (D3DTEXTURESTAGESTATETYPE)_s_anTEMPTSS[nTEMPStageR], _s_anTEMPSavedTSS[nTEMPStageR] );
 		}
 		FDX8_pDev->SetRenderState( D3DRS_TEXTUREFACTOR, _s_nTEMPSavedTF );
 		FDX8_pDev->SetRenderState( D3DRS_CULLMODE, _s_nTEMPSavedCull );

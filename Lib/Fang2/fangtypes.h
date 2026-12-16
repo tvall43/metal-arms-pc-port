@@ -71,7 +71,13 @@
 		typedef signed int s32;
 #endif
 		typedef float f32;
+#if defined(__APPLE__) || defined(MA_LINUX)
+		// clang does not convert a L"" literal to a u16 pointer, so the macOS build uses wchar_t.
+		// It is 16 bits wide there too, because that build compiles with -fshort-wchar.
+		typedef wchar_t wchar;
+#else
 		typedef u16 wchar;
+#endif
 	#endif	//ARG
 	#else
 		#include "dolphin/types.h"
@@ -80,10 +86,19 @@
 
 	typedef const unsigned char cu8;
 	typedef const unsigned short cu16;
+#if defined(__LP64__)
+	// A long has 8 bytes in a 64-bit macOS build, and these two types must stay 4 bytes wide.
+	typedef const unsigned int cu32;
+#else
 	typedef const unsigned long cu32;
+#endif
 	typedef const char cs8;
 	typedef const short cs16;
+#if defined(__LP64__)
+	typedef const int cs32;
+#else
 	typedef const long cs32;
+#endif
 	typedef const float cf32;
 
 //	#if ! FANG_PLATFORM_PS2

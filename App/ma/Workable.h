@@ -40,7 +40,7 @@ public:
 	CWorkable() { m_nWorkIdx = -1; }
 
 	// To be overridden in derived classes to contain the desired behavior.
-	virtual void Work() = NULL;
+	virtual void Work() = 0;
 
 	// These methods add and remove from the Actor work list respectively.
 	void Activate() { m_nWorkIdx = AddToWorkList(this); }

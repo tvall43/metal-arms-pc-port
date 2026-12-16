@@ -205,7 +205,7 @@ public:
 		void* pOriginalData = pData;
 		m_pNodePool = (FLinkRoot_t*) pData;
 		pData = m_pNodePool+1;
-		pData = ((u32)pData + 3) & ~3;  //32bit align
+		pData = fang_Ptr( ((u32)pData + 3) & ~3 );  //32bit align
 		nDataMaxBytes -= (u32)pOriginalData - (u32) pData;
 		FASSERT(nDataMaxBytes >= 0); //better have atleast given me enough room to store the nodepoollist
 

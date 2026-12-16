@@ -503,7 +503,7 @@ void fshadow_ResetShadowBuffers()
 	
 	for (i=0; i<NUM_SHADOW_BUFFERS; i++)
 	{
-		ftex_AddRenderTarget(_pShadowBuffers[i], fshadow_ShadowCallback, TRUE, 0, FALSE, TRUE, (void*)i, FALSE, TRUE);
+		ftex_AddRenderTarget(_pShadowBuffers[i], fshadow_ShadowCallback, TRUE, 0, FALSE, TRUE, (void*)fang_Ptr( i ), FALSE, TRUE);
 	}
 
 	fshadow_ClearLightList();

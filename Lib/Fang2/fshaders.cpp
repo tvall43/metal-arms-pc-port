@@ -1016,14 +1016,14 @@ BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 
 				if ( *pnRegisters )
 				{
 					(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-					_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+					_FixupShTexInst( (FShTexInst_t *)fang_Ptr( (*pnRegisters ) ), (pLoadBase), FALSE );
 				}
 				break;
 			case FSHADERS_LIGHT_REG_BUMPMAP:
 				if ( *pnRegisters )
 				{
 					(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-					_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+					_FixupShTexInst( (FShTexInst_t *)fang_Ptr( (*pnRegisters ) ), (pLoadBase), FALSE );
 				}
 				break;
 
@@ -1045,7 +1045,7 @@ BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 
 		// Read in the lightmaps:
 		FASSERT( *pnRegisters );
 		(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-		_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), TRUE );
+		_FixupShTexInst( (FShTexInst_t *)fang_Ptr( (*pnRegisters ) ), (pLoadBase), TRUE );
 		pnRegisters++;
 
 		// Next would be the ST index
@@ -1111,7 +1111,7 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 					if ( (*pnRegisters) )
 					{
 						(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-						CFColorMotif *pMotif = (CFColorMotif *)(*pnRegisters);
+						CFColorMotif *pMotif = (CFColorMotif *)fang_Ptr( (*pnRegisters) );
 						FASSERT( pMotif->nMotifIndex == 0 );
 					}
 					else
@@ -1126,7 +1126,7 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 			case FSHADERS_REG_LAYER2:
 			case FSHADERS_REG_LAYER3:
 				(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-				_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+				_FixupShTexInst( (FShTexInst_t *)fang_Ptr( (*pnRegisters ) ), (pLoadBase), FALSE );
 				break;
 
 			case FSHADERS_REG_TC0:
@@ -1138,7 +1138,7 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 
 			case FSHADERS_REG_DETAILMAP:
 				(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-				_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+				_FixupShTexInst( (FShTexInst_t *)fang_Ptr( (*pnRegisters ) ), (pLoadBase), FALSE );
 				break;
 
 			default:
@@ -1169,7 +1169,7 @@ static void _FixupShTexInst( FShTexInst_t *pShTexInst, FMesh_t *pMesh, BOOL bLoa
 	FASSERT( pShTexInst->nTextureNameOffset );
 	
 	// Get the texture name, the pointer to which was hidden away as the texdef
-	char *pszTexResName = (char *)( (u32)pMesh + (u32)pShTexInst->nTextureNameOffset );
+	char *pszTexResName = (char *)fang_Ptr( ( (u32)pMesh + (u32)pShTexInst->nTextureNameOffset ) );
 	if ( pszTexResName[0] == 0 )
 	{
 		return;

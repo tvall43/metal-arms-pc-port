@@ -660,7 +660,7 @@ BOOL CFMeshInst::AllocInstArrays( BOOL bNoMemAlloc )
 				if ( m_nCreatedPartsMask & (1 << m_pMesh->pBoneArray[i].nPartID) )
 				{
 					// We only assign a matrix to the bones that will be used
-					m_apBoneMtxPalette[i] = ((CFMtx43A *)( (u32)m_apBoneMtxPalette + nByteCount )) + nMatrixIdx;
+					m_apBoneMtxPalette[i] = ((CFMtx43A *)fang_Ptr( ( (u32)m_apBoneMtxPalette + nByteCount ) )) + nMatrixIdx;
 					m_apBoneMtxPalette[i]->Identity();
 					nMatrixIdx++;
 				}
@@ -860,7 +860,7 @@ void CFMeshInst::SetLightmaps( cchar **pLightMapNameArray, const u16 *anLightMap
 				goto __LOADFAILED;
 			}
 			(*pLightmapRegister) = (u32)fres_AllocAndZero( sizeof( FShTexInst_t ) );
-			FShTexInst_t *pShTexInst = (FShTexInst_t *)(*pLightmapRegister);
+			FShTexInst_t *pShTexInst = (FShTexInst_t *)fang_Ptr( (*pLightmapRegister) );
 			pShTexInst->TexInst.SetTexDef( pTexDef );
 			pLightmapRegister++;
 			(*pLightmapRegister) = 1;

@@ -199,7 +199,7 @@ BOOL frenderer_ModuleStartup( void ) {
 		return FALSE;
 	}
 
-	_pStateStackBufferLimit = (_StateStackEntry_t *)( (u32)_pStateStack + _nStateStackBytes );
+	_pStateStackBufferLimit = (_StateStackEntry_t *)fang_Ptr( ( (u32)_pStateStack + _nStateStackBytes ) );
 
 	_pCurrentStateEntry = _pStateStack;
 	_pCurrentStateEntry->nRenderer = FRENDERER_NONE;
@@ -547,7 +547,7 @@ static void _PushState( void ) {
 
 	// make sure that we align our state info pointer so that we can use the new math classes without crashing
 	void *pAlignedPtr = pNextStateEntry + 1;
-	pAlignedPtr = (void *)FMATH_BYTE_ALIGN_UP( (u32)pAlignedPtr, FCLASS_BYTE_ALIGN );
+	pAlignedPtr = (void *)fang_Ptr( FMATH_BYTE_ALIGN_UP( (u32)pAlignedPtr, FCLASS_BYTE_ALIGN ) );
 	frenderer_GetState( pAlignedPtr );
 
 	_pCurrentStateEntry = pNextStateEntry;
@@ -560,7 +560,7 @@ static void _PopState( void ) {
 
 		// make sure that we align our state info pointer so that we can use the new math classes without crashing
 		void *pAlignedPtr = _pCurrentStateEntry + 1;
-		pAlignedPtr = (void *)FMATH_BYTE_ALIGN_UP( (u32)pAlignedPtr, FCLASS_BYTE_ALIGN );
+		pAlignedPtr = (void *)fang_Ptr( FMATH_BYTE_ALIGN_UP( (u32)pAlignedPtr, FCLASS_BYTE_ALIGN ) );
 		frenderer_GetState( pAlignedPtr );
 
 		_pCurrentStateEntry = _pCurrentStateEntry->pPrevState;

@@ -178,7 +178,7 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 			pCurBTA->m_uData4 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 5, eVarType)));
 
 			// Fix up the 
-			pszWaveName = (cchar *)pCurBTA->m_uData2;
+			pszWaveName = (cchar *)fang_Ptr( pCurBTA->m_uData2 );
 			hWave = FAUDIO_INVALID_HANDLE;// this bank was yanked. faudio_GetWaveHandle( CTalkSystem2::s_hTalkBank, pszWaveName );
 			if(hWave == FAUDIO_INVALID_HANDLE)
 			{
@@ -195,7 +195,7 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 			pCurBTA->m_uData4 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 5, eVarType)));
 
 			// Fix up the 
-			pszStreamName = (char *)(pCurBTA->m_uData2);
+			pszStreamName = (char *)fang_Ptr( (pCurBTA->m_uData2) );
 
 #if 0 // FANG_PLATFORM_WIN
 
@@ -251,7 +251,7 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 			pCurBTA->m_uData3 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 4, eVarType)));
 			pCurBTA->m_uData4 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 5, eVarType)));
 
-			pszFXName = (cchar *)(pCurBTA->m_uData2);
+			pszFXName = (cchar *)fang_Ptr( (pCurBTA->m_uData2) );
 			hFXHandle = fsndfx_GetFxHandle(pszFXName);
 
 			// Keep the FX *name* in m_uData2 rather than the handle resolved here.

@@ -275,7 +275,7 @@ BOOL CFAMemAccessor::Init( u32 nAMemSize, FAmem_Type_e nType )
 		_nAllocationKey++;
 
 		// Modify current high-water mark
-		_pAMEMFastCurrentHWM = (void *)FMATH_BYTE_ALIGN_UP( ((u32)_pAMEMFastCurrentHWM + nAMemSize ), 32 );
+		_pAMEMFastCurrentHWM = (void *)fang_Ptr( FMATH_BYTE_ALIGN_UP( ((u32)_pAMEMFastCurrentHWM + nAMemSize ), 32 ) );
 	}
 	else if ( nType == FAMEM_TYPE_SLOW )
 	{
@@ -300,7 +300,7 @@ BOOL CFAMemAccessor::Init( u32 nAMemSize, FAmem_Type_e nType )
 		_nAllocationKey++;
 
 		// Modify current high-water mark
-		_pAMEMFastCurrentHWM = (void *)FMATH_BYTE_ALIGN_UP( ((u32)_pAMEMFastCurrentHWM + nAMemSize ), 32 );
+		_pAMEMFastCurrentHWM = (void *)fang_Ptr( FMATH_BYTE_ALIGN_UP( ((u32)_pAMEMFastCurrentHWM + nAMemSize ), 32 ) );
 	}
 	else
 	{

@@ -645,7 +645,7 @@ BOOL CFHeap::Init( u32 nBytes, void *pMemBase ) {
 void CFHeap::Free( void ) {
 	if( m_nHeapBytes ) {
 		if( m_bWeAlloced ) {
-			fang_Free( (void *)m_anHeapExtents[0] );
+			fang_Free( (void *)fang_Ptr( m_anHeapExtents[0] ) );
 		}
 
 		m_bWeAlloced = FALSE;
@@ -760,7 +760,7 @@ void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment ) {
 
 	if( (nAlignedMem + nBytes) <= m_anHeap[1] ) {
 		m_anHeap[0] = nAlignedMem + nBytes;
-		return (void *)nAlignedMem;
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC
@@ -784,7 +784,7 @@ void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment ) {
 
 	if( nAlignedMem >= m_anHeap[0] ) {
 		m_anHeap[1] = nAlignedMem;
-		return (void *)nAlignedMem;
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC
@@ -807,8 +807,8 @@ void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment ) {
 
 	if( (nAlignedMem + nBytes) <= m_anHeap[1] ) {
 		m_anHeap[0] = nAlignedMem + nBytes;
-		fang_MemZero( (void *)nAlignedMem, nBytes );
-		return (void *)nAlignedMem;
+		fang_MemZero( (void *)fang_Ptr( nAlignedMem ), nBytes );
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC
@@ -832,8 +832,8 @@ void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment ) {
 
 	if( nAlignedMem >= m_anHeap[0] ) {
 		m_anHeap[1] = nAlignedMem;
-		fang_MemZero( (void *)nAlignedMem, nBytes );
-		return (void *)nAlignedMem;
+		fang_MemZero( (void *)fang_Ptr( nAlignedMem ), nBytes );
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC
@@ -860,7 +860,7 @@ void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 
 	if( (nAlignedMem + nOffsetBytes) <= m_anHeap[1] ) {
 		m_anHeap[0] = nAlignedMem + nOffsetBytes;
-		return (void *)(nAlignedMem - nOffset);
+		return (void *)fang_Ptr( (nAlignedMem - nOffset) );
 	}
 
 #if FANG_PLATFORM_GC
@@ -888,8 +888,8 @@ void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 	if( (nAlignedMem + nOffsetBytes) <= m_anHeap[1] ) {
 		m_anHeap[0] = nAlignedMem + nOffsetBytes;
 		nAlignedMem -= nOffset;
-		fang_MemZero( (void *)nAlignedMem, nBytes );
-		return (void *)nAlignedMem;
+		fang_MemZero( (void *)fang_Ptr( nAlignedMem ), nBytes );
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC
@@ -915,7 +915,7 @@ void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 
 	if( nAlignedMem >= m_anHeap[0] ) {
 		m_anHeap[1] = nAlignedMem;
-		return (void *)nAlignedMem;
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC
@@ -941,8 +941,8 @@ void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 
 	if( nAlignedMem >= m_anHeap[0] ) {
 		m_anHeap[1] = nAlignedMem;
-		fang_MemZero( (void *)nAlignedMem, nBytes );
-		return (void *)nAlignedMem;
+		fang_MemZero( (void *)fang_Ptr( nAlignedMem ), nBytes );
+		return (void *)fang_Ptr( nAlignedMem );
 	}
 
 #if FANG_PLATFORM_GC

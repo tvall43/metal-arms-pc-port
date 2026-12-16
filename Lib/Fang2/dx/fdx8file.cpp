@@ -446,7 +446,7 @@ static BOOL _NextMFRead( u32 nReadIdx )
 		_apPendingAsyncReads[nReadIdx]->m_pCallback = pToken->pCallback;
 		_apPendingAsyncReads[nReadIdx]->m_Overlapped.Offset = pToken->nStartPosition;
 		_apPendingAsyncReads[nReadIdx]->m_Overlapped.OffsetHigh = 0;
-		_apPendingAsyncReads[nReadIdx]->m_Overlapped.hEvent = (HANDLE)nReadIdx;  // ReadFileEx does not use the handle, so put the Async read index there
+		_apPendingAsyncReads[nReadIdx]->m_Overlapped.hEvent = (HANDLE)fang_Ptr( nReadIdx );  // ReadFileEx does not use the handle, so put the Async read index there
 		_apPendingAsyncReads[nReadIdx]->m_bAsyncReadInProgress = TRUE;
 		_apPendingAsyncReads[nReadIdx]->m_pUser = pToken->pUser;
 		_apPendingAsyncReads[nReadIdx]->m_pLastDestBuffer = pToken->pDestination;
@@ -634,7 +634,7 @@ s32 ffile_OSDir_Read( CFPlatformFileCookie *pCookie, u32 uReadAmt, void *pDestDa
 				_apPendingAsyncReads[i]->m_Overlapped.Offset = pCookie->m_nPosition;
 			}
 			_apPendingAsyncReads[i]->m_Overlapped.OffsetHigh = 0;
-			_apPendingAsyncReads[i]->m_Overlapped.hEvent = (HANDLE)i;  // ReadFileEx does not use the handle, so put the Async read index there
+			_apPendingAsyncReads[i]->m_Overlapped.hEvent = (HANDLE)fang_Ptr( i );  // ReadFileEx does not use the handle, so put the Async read index there
 			_apPendingAsyncReads[i]->m_bAsyncReadInProgress = TRUE;
 			_apPendingAsyncReads[i]->m_pUser = pUser;
 			_apPendingAsyncReads[i]->m_nAsyncReadAmount = uReadAmt;

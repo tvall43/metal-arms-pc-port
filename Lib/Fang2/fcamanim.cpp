@@ -81,7 +81,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 
 	FASSERT( pLoadedBase );
 
-	#define __FIXUP_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pLoadedBase + (u32)pointer)
+	#define __FIXUP_POINTER( pointer, type )	if (pointer) pointer = (type *)fang_Ptr( ((u32)pLoadedBase + (u32)pointer) )
 
 	FCamAnim_t *pCamAnim = (FCamAnim_t *)pLoadedBase;
 	__FIXUP_POINTER( pCamAnim->paKeyTimes, FCamAnimKeyTime_t );

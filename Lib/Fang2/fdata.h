@@ -490,7 +490,7 @@ typedef struct {
 	void ChangeEndian( u32 nOffsetToPtr ) {
 		if( nDataType == FDATA_GAMEFILE_DATA_TYPE_WIDESTRING ) {
 			//convert the widestring that this pointer points to...
-			u16* pwszString = (u16*) ( (u32)pszValue + nOffsetToPtr );
+			u16* pwszString = (u16*)fang_Ptr( ( (u32)pszValue + nOffsetToPtr ) );
 			for(u32 i=0;i<nStringLen;i++){
 				pwszString[ i ] = fang_ConvertEndian( pwszString[ i ] );
 			}

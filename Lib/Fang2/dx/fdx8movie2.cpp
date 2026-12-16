@@ -572,7 +572,7 @@ void* RADLINK _MovieAlloc ( U32 uNumBytes ) {
 	}
 
 	//if we are here, then we need to grant a chunk of memory and update our head 
-	void* pMemory = ( void* ) _nCurrentMemoryHead;
+	void* pMemory = ( void* )fang_Ptr( _nCurrentMemoryHead );
 	_nCurrentMemoryHead  += uNumBytes;
 	_nNumMemoryAllocations++;
 #else 

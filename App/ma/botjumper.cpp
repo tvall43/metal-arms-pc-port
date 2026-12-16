@@ -2589,7 +2589,7 @@ void CBotJumper::_GunWork( void ) {
 				}
 
 				CFXStreamerEmitter::EmitPoint( m_aGunStreamerPool[i] );
-				tracer_AddExtraParamsToLastTracer( _TracerMovedCB, (void*)i );
+				tracer_AddExtraParamsToLastTracer( _TracerMovedCB, (void*)fang_Ptr( i ) );
 
 				m_aGunStreamerMtxPool[i].m_vFront = m_TracerDef.UnitDir_WS;
 				m_aGunStreamerMtxPool[i].m_vRight.CrossYWithVec( m_aGunStreamerMtxPool[i].m_vFront );

@@ -641,7 +641,7 @@ void* fang_ConvertEndian( void *ptr ) {
 	b3 = (num>>16)&0xff;
 	b4 = (num>>24)&0xff;
 
-	return (void *)( (b1<<24) | (b2<<16) | (b3<<8) | b4 );
+	return (void *)fang_Ptr( ( (b1<<24) | (b2<<16) | (b3<<8) | b4 ) );
 }
 
 s8 fang_ConvertEndian( s8 num ) {

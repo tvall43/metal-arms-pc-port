@@ -221,7 +221,7 @@ void CBotTalkInst::Work() {
 			{
 				FASSERT(pAction->m_uData3);
 				//saved off the stream pointer here
-				CFAudioStream* pStream = (CFAudioStream*)pAction->m_uData3;
+				CFAudioStream* pStream = (CFAudioStream*)fang_Ptr( pAction->m_uData3 );
 				// while the stream is creating, talkinsts aren't working
 				if (pStream->GetState() == FAUDIO_STREAM_STATE_CREATING)
 					return;
@@ -358,7 +358,7 @@ void CBotTalkInst::Work() {
 
 				FSndFx_FxHandle_t hFXHandle = (FSndFx_FxHandle_t)pCurBTA->m_uData2;
 				// m_uData2 holds the FX *name*; resolve it now that the banks are up.
-				cchar *pszFXName = (cchar *)pCurBTA->m_uData2;
+				cchar *pszFXName = (cchar *)fang_Ptr( pCurBTA->m_uData2 );
 				hFXHandle = fsndfx_GetFxHandle( pszFXName );
 				if( hFXHandle == FSNDFX_INVALID_FX_HANDLE ) {
 					MA_AUDIO_TEMP( "[ma] TEMP talkSFX MISS '%s'\n", pszFXName );
@@ -400,8 +400,8 @@ void CBotTalkInst::Work() {
 				// Windows previously used winmm PlaySound() with a path-stripped stem,
 				// which never resolved the .wvs asset and played at a fixed system volume.
 				// CFAudioStream now streams dialog on Windows like Xbox.
-				MA_AUDIO_TEMP( "[ma] TEMP talkSTREAM '%s'\n", (cchar *)pCurBTA->m_uData2 );
-				level_PlayStreamingSpeech((cchar*)pCurBTA->m_uData2, 1.0f, 1);
+				MA_AUDIO_TEMP( "[ma] TEMP talkSTREAM '%s'\n", (cchar *)fang_Ptr( pCurBTA->m_uData2 ) );
+				level_PlayStreamingSpeech((cchar*)fang_Ptr( pCurBTA->m_uData2 ), 1.0f, 1);
 				if ( level_GetStreamingSpeechAudioStream() )
 				{
 					SetWaitingForStreamLoad(TRUE);
@@ -814,7 +814,7 @@ void CTalkInst::Work() {
 			{
 				FASSERT(pAction->m_uData3);
 				//saved off the stream pointer here
-				CFAudioStream* pStream = (CFAudioStream*)pAction->m_uData3;
+				CFAudioStream* pStream = (CFAudioStream*)fang_Ptr( pAction->m_uData3 );
 				// while the stream is creating, talkinsts aren't working
 				if (pStream->GetState() == FAUDIO_STREAM_STATE_CREATING)
 					return;
@@ -933,7 +933,7 @@ void CTalkInst::Work() {
 			{
 				FSndFx_FxHandle_t hFXHandle = (FSndFx_FxHandle_t)pCurBTA->m_uData2;
 				// m_uData2 holds the FX *name*; resolve it now that the banks are up.
-				cchar *pszFXName = (cchar *)pCurBTA->m_uData2;
+				cchar *pszFXName = (cchar *)fang_Ptr( pCurBTA->m_uData2 );
 				hFXHandle = fsndfx_GetFxHandle( pszFXName );
 				if( hFXHandle == FSNDFX_INVALID_FX_HANDLE ) {
 					MA_AUDIO_TEMP( "[ma] TEMP talkSFX MISS '%s'\n", pszFXName );
@@ -960,8 +960,8 @@ void CTalkInst::Work() {
 			case BOT_TALK_CSV_ACTION_TYPE_STREAM:
 			{
 				// It's a streamed audio clip.
-				MA_AUDIO_TEMP( "[ma] TEMP talkSTREAM '%s'\n", (cchar *)pCurBTA->m_uData2 );
-				level_PlayStreamingSpeech((cchar*)pCurBTA->m_uData2, 1.0f, 1);
+				MA_AUDIO_TEMP( "[ma] TEMP talkSTREAM '%s'\n", (cchar *)fang_Ptr( pCurBTA->m_uData2 ) );
+				level_PlayStreamingSpeech((cchar*)fang_Ptr( pCurBTA->m_uData2 ), 1.0f, 1);
 				if ( level_GetStreamingSpeechAudioStream() )
 				{
 					SetWaitingForStreamLoad(TRUE);

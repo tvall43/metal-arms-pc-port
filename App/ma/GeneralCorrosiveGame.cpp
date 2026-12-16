@@ -1031,8 +1031,8 @@ void CGeneralCorrosiveGame::_TripwireEventCallback( s32 nWhichEvent, u32 uUserDa
 
 	// Decode the EventData parameters into more useful classes:
 
-	CEntity *pTripwireEntity = (CEntity*) uEventData2;
-	CEntity *pTripperEntity = (CEntity*) uEventData3;
+	CEntity *pTripwireEntity = (CEntity*)fang_Ptr( uEventData2 );
+	CEntity *pTripperEntity = (CEntity*)fang_Ptr( uEventData3 );
 	if( ( pTripwireEntity == NULL ) || ( pTripperEntity == NULL ) ) {
 		return;
 	}
@@ -1058,7 +1058,7 @@ void CGeneralCorrosiveGame::_PossessEventCallback( s32 nWhichEvent, u32 uUserDat
 
 	// Decode the EventData parameters into more useful variables:
 
-	CBot *pPossessedBot = (CBot*) uEventData2;
+	CBot *pPossessedBot = (CBot*)fang_Ptr( uEventData2 );
 	BOOL bPossessing = ( BOOL ) uEventData3;
 
 	if( pPossessedBot == (CBot*)m_pGeneralCorrosiveGame->m_pBotCorrosive ) {
@@ -1091,10 +1091,10 @@ void CGeneralCorrosiveGame::_SwitchEventCallback( s32 nWhichEvent, u32 uUserData
 	FASSERT( m_pGeneralCorrosiveGame );
 
 	// Get the switch entity
-	CEntity *pSwitchEntity = ( CEntity* ) uEventData2;
+	CEntity *pSwitchEntity = ( CEntity* )fang_Ptr( uEventData2 );
 
 	// Get the bot triggering the switch
-	CBot *pTriggeringBot = ( CBot* ) uEventData3;
+	CBot *pTriggeringBot = ( CBot* )fang_Ptr( uEventData3 );
 
 	// Ensure the following conditions:
 	//	1) The switch being actioned is the console switch
@@ -1116,7 +1116,7 @@ void CGeneralCorrosiveGame::_DestructEventCallback( s32 nWhichEvent, u32 uUserDa
 
 	// Get the entity that has been destroyed, and see if it's one of our chip crates
 	BOOL bWasAChipCrate = FALSE;
-	CEntity *pDestructedEntity = ( CEntity* ) uEventData2;
+	CEntity *pDestructedEntity = ( CEntity* )fang_Ptr( uEventData2 );
 	for( i = 0; i < 4; i++ ) {
 		if( pDestructedEntity == m_pGeneralCorrosiveGame->m_apChipCrates[ i ] ) {
 			bWasAChipCrate = TRUE;

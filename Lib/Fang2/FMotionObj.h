@@ -31,10 +31,10 @@ class CFMotionObj
 {
 public:
 	// Work function that gets called once per frame when the object is in the system work list.
-	virtual void Work() = NULL;
+	virtual void Work() = 0;
 
 	// Resets the behavior of this motion object and optionally starts it again as well.
-	virtual void Reset(BOOL bAutoStart = TRUE) = NULL;
+	virtual void Reset(BOOL bAutoStart = TRUE) = 0;
 
 	// Ensures that the object is added to the work list (and thus progressing through its motion).
 	void Start() { FASSERT(IsInitted()); if(!IsWorking()) { m_uFlags &= ~(FLAG_DONE); AddToWorkList(this); } }
@@ -50,7 +50,7 @@ public:
 	// Sets the object to be fNewTime seconds into its motion.
 	// Whether or not an object is currently working is unaffected.
 	// It is an error to set this timer to outside the time domain of the object.
-	virtual void SetTimePos(f32 fNewTime) = NULL;
+	virtual void SetTimePos(f32 fNewTime) = 0;
 
 //	void SetEndEvent(s32 nEndEvent) { m_nEndEvent = nEndEvent; }
 	void SetEndEventEnable(BOOL bEnable) { m_bEndEventEnabled = bEnable; }

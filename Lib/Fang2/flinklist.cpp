@@ -66,7 +66,7 @@ void *flinklist_AddHead( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		LINKLIST_VALIDATE_REDUNDANCY( pLinkRoot, pStructure );
 
-		pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		pLink = (FLink_t *)fang_Ptr( ( (s32)pStructure + pLinkRoot->nStructOffset ) );
 		FASSERT(pLink != pLinkRoot->pHeadLink);
 
 		pLink->pPrevLink = NULL;
@@ -141,7 +141,7 @@ void *flinklist_AddAfter( FLinkRoot_t *pLinkRoot, void *pAfterStructure, void *p
 				pNew->pNextLink->pPrevLink = pNew;
 
 			//ME:  was  ( (s32)pLinkRoot->pTailLink + pLinkRoot->nStructOffset))
-			if (pAfterStructure == (FLink_t *) ( (s32)pLinkRoot->pTailLink - pLinkRoot->nStructOffset))
+			if (pAfterStructure == (FLink_t *)fang_Ptr( ( (s32)pLinkRoot->pTailLink - pLinkRoot->nStructOffset) ))
 			{
 				pLinkRoot->pTailLink = pNew;
 			}
@@ -168,7 +168,7 @@ void *flinklist_AddTail( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		LINKLIST_VALIDATE_REDUNDANCY( pLinkRoot, pStructure );
 
-		pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		pLink = (FLink_t *)fang_Ptr( ( (s32)pStructure + pLinkRoot->nStructOffset ) );
 
 		FASSERT(pLink != pLinkRoot->pTailLink);
 		pLink->pNextLink = NULL;
@@ -191,7 +191,7 @@ void *flinklist_Remove( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
-		_RemoveLink( pLinkRoot, (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset ) );
+		_RemoveLink( pLinkRoot, (FLink_t *)fang_Ptr( ( (s32)pStructure + pLinkRoot->nStructOffset ) ) );
 	}
 
 	return pStructure;
@@ -205,7 +205,7 @@ void *flinklist_RemoveHead( FLinkRoot_t *pLinkRoot ) {
 	if( (pLink=pLinkRoot->pHeadLink) ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		_RemoveLink( pLinkRoot, pLink );
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)fang_Ptr( ( (s32)pLink - pLinkRoot->nStructOffset ) );
 	}
 
 	return NULL;
@@ -219,7 +219,7 @@ void *flinklist_RemoveTail( FLinkRoot_t *pLinkRoot ) {
 	if( (pLink = pLinkRoot->pTailLink) ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		_RemoveLink( pLinkRoot, pLink );
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)fang_Ptr( ( (s32)pLink - pLinkRoot->nStructOffset ) );
 	}
 
 	return NULL;
@@ -239,7 +239,7 @@ void *flinklist_MoveHeadToTail( FLinkRoot_t *pLinkRoot ) {
 	
 	if( (pTempLink = pLinkRoot->pTailLink) == pLink ) {
 		// already there...
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)fang_Ptr( ( (s32)pLink - pLinkRoot->nStructOffset ) );
 	}
 	
 	pTempLink->pNextLink = pLink;
@@ -252,7 +252,7 @@ void *flinklist_MoveHeadToTail( FLinkRoot_t *pLinkRoot ) {
 	pLink->pNextLink = NULL;
 	pLinkRoot->pTailLink = pLink;
 	
-	return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+	return (void *)fang_Ptr( ( (s32)pLink - pLinkRoot->nStructOffset ) );
 }
 
 // Moves any link to the end...
@@ -261,7 +261,7 @@ void flinklist_MoveLinkToTail( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 	
 	LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 	
-	pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+	pLink = (FLink_t *)fang_Ptr( ( (s32)pStructure + pLinkRoot->nStructOffset ) );
 	
 	if( pLinkRoot->pHeadLink == pLink ) {
 		// call a specialized version...

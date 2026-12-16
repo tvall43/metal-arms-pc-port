@@ -49,8 +49,8 @@ public:
 	void ResetTimer(u16 uHowLongSecs);
 	u8* PokeF32(u8 *pBuff, f32 fVal)				{
 														FASSERT(pBuff>=(u8*)this);
-														*((f32*) (((u32)pBuff+3)&~3)) = fVal;
-														return  (u8*) ((((u32)pBuff+3)&~3)+4);
+														*((f32*)fang_Ptr( (((u32)pBuff+3)&~3) )) = fVal;
+														return  (u8*)fang_Ptr( ((((u32)pBuff+3)&~3)+4) );
 													}
 	u8* PokeU16(u8 *pBuff, u16 uVal)				{
 														FASSERT(pBuff>=(u8*)this);
@@ -65,8 +65,8 @@ public:
 
 	u8* PokeU32(u8 *pBuff, u32 uVal)				{
 														FASSERT(pBuff>=(u8*)this);
-														*((u32*) (((u32)pBuff+3)&~3)) = uVal;
-														return  (u8*) ((((u32)pBuff+3)&~3)+4);
+														*((u32*)fang_Ptr( (((u32)pBuff+3)&~3) )) = uVal;
+														return  (u8*)fang_Ptr( ((((u32)pBuff+3)&~3)+4) );
 													}
 	u8* PokeU8U8(u8 *pBuff, u8 uVal1, u8 uVal2)		{
 														FASSERT(pBuff>=(u8*)this);
@@ -76,8 +76,8 @@ public:
 													}
 	u8* PeekF32(u8 *pBuff, f32 *fVal)				{
 														FASSERT(pBuff>=(u8*)this);
-														*fVal = *((f32*) (((u32)pBuff+3)&~3));
-														return  (u8*) ((((u32)pBuff+3)&~3)+4);
+														*fVal = *((f32*)fang_Ptr( (((u32)pBuff+3)&~3) ));
+														return  (u8*)fang_Ptr( ((((u32)pBuff+3)&~3)+4) );
 													}
 	u8* PeekU16(u8 *pBuff, u16 *uVal)				{
 														FASSERT(pBuff>=(u8*)this);
@@ -92,8 +92,8 @@ public:
 
 	u8* PeekU32(u8 *pBuff, u32 *uVal)				{
 														FASSERT(pBuff>=(u8*)this);
-														*uVal = *((u32*) (((u32)pBuff+3)&~3));
-														return  (u8*) ((((u32)pBuff+3)&~3)+4);
+														*uVal = *((u32*)fang_Ptr( (((u32)pBuff+3)&~3) ));
+														return  (u8*)fang_Ptr( ((((u32)pBuff+3)&~3)+4) );
 													};
 	u8* PeekU8U8(u8 *pBuff, u8 *uVal1, u8 *uVal2);
 

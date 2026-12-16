@@ -396,7 +396,7 @@ CFSoundInfo *CFSoundGroup::GetSoundInfo( CFSoundGroup *pGroup, u32 nSoundInfoInd
 		return NULL;
 	}
 
-	return ((CFSoundInfo *)( (u32)( pGroup + 1 ) ));
+	return ((CFSoundInfo *)fang_Ptr( ( (u32)( pGroup + 1 ) ) ));
 }
 
 
@@ -422,7 +422,7 @@ CFSoundInfo *CFSoundGroup::GetRandomSoundInfo( CFSoundGroup *pGroup, CFSoundInfo
 		return NULL;
 	}
 
-	CFSoundInfo *pSoundInfo = ((CFSoundInfo *)( (u32)( pGroup + 1 ) ));
+	CFSoundInfo *pSoundInfo = ((CFSoundInfo *)fang_Ptr( ( (u32)( pGroup + 1 ) ) ));
 
 	if( pGroup->m_nSoundInfoCount > 1 ) {
 		// More than one sound info to choose from...

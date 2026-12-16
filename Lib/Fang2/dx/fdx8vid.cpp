@@ -43,7 +43,7 @@
 #endif
 
 #include <tchar.h>
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(MA_LINUX)
 	#include <unistd.h>
 #endif
 
@@ -2645,7 +2645,7 @@ static BOOL _CreateWindow( void )
 	// A fullscreen request is ALWAYS a window with no frame that covers the display (see the flag restoration
 	// in fvid_CreateWindow); a windowed picture at least the size of the desktop is borderless as well.
 	_bBorderlessWindow = !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED );
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(MA_LINUX)
 	MONITORINFO Monitor;
 	Monitor.cbSize = sizeof( Monitor );
 	if( !GetMonitorInfo( FDX8_pD3D->GetAdapterMonitor( _CurAdapterInfo.nD3DAdapterIndex ), &Monitor ) )
@@ -2692,7 +2692,7 @@ static BOOL _CreateWindow( void )
 
 		int nWindowX = CW_USEDEFAULT;
 		int nWindowY = CW_USEDEFAULT;
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(MA_LINUX)
 		nWindowX = WorkArea.left;
 		nWindowY = WorkArea.top;
 #endif
@@ -2707,7 +2707,7 @@ static BOOL _CreateWindow( void )
 							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
 #endif
 
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(MA_LINUX)
 		if( !bBorderless )
 		{
 			// AdjustWindowRect counts in the title bar of the main display. Another display can have another
@@ -3375,7 +3375,7 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 		}
 		break;
 
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(MA_LINUX)
 	// A display with another scaling gives the window a title bar of another size. These two keep the picture at
 	// its size in pixels when the user moves the window there.
 	case WM_GETDPISCALEDSIZE:

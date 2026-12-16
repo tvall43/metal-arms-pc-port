@@ -814,7 +814,7 @@ void _fres_ReleaseFrame( FResFrame_t Frame ) {
 
 	nFrameMemAddress = (u32)Frame;
 
-	CFStringTable::ResFrameReleased( (void *)nFrameMemAddress );
+	CFStringTable::ResFrameReleased( (void *)fang_Ptr( nFrameMemAddress ) );
 	
 	while( pRes = _pLinkListTail ) {
 		if( (u32)pRes >= nFrameMemAddress ) {

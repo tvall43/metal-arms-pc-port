@@ -596,7 +596,7 @@ u32 frs_GenerateMaterialDLHash( FMeshMaterial_t *pMaterial )
 		{
 			case FSHADERS_REG_ENV_MOTIF:
 			{
-				CFColorMotif *pMotif = (CFColorMotif *)(*pnRegisters);
+				CFColorMotif *pMotif = (CFColorMotif *)fang_Ptr( (*pnRegisters) );
 				if ( !pMotif )
 				{
 					break;
@@ -613,7 +613,7 @@ u32 frs_GenerateMaterialDLHash( FMeshMaterial_t *pMaterial )
 			case FSHADERS_REG_LAYER3:
 			case FSHADERS_REG_DETAILMAP:
 			{
-				FShTexInst_t *pShTexInst = (FShTexInst_t *)(*pnRegisters);
+				FShTexInst_t *pShTexInst = (FShTexInst_t *)fang_Ptr( (*pnRegisters) );
 				if ( !pShTexInst )
 				{
 					break;

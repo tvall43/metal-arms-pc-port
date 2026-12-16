@@ -135,7 +135,7 @@ BOOL cutscene_Start( cutscene_Handle_t hCutscene, f32 fNormalizedVolume ){
 
 	_hCurrentCutscene = hCutscene;
 
-	_cutsceneStruct_t *pCutsceneStruct = ( _cutsceneStruct_t* ) _hCurrentCutscene;
+	_cutsceneStruct_t *pCutsceneStruct = ( _cutsceneStruct_t* )fang_Ptr( _hCurrentCutscene );
 
 	// As in the retail game, a cutscene can be skipped only after it has played
 	// once, or in a replay of a level. MA_CUTSCENE_SKIP=1 lets a test run skip

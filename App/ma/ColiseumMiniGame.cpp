@@ -643,7 +643,7 @@ CColiseumMiniGame::CColiseumMiniGame()
 			#endif
 			if (m_pCrowdTex[i])
 			{
-				ftex_AddRenderTarget(m_pCrowdTex[i], CrowdCallback, TRUE, 30, FALSE, FALSE, (void *)i, TRUE, TRUE);
+				ftex_AddRenderTarget(m_pCrowdTex[i], CrowdCallback, TRUE, 30, FALSE, FALSE, (void *)fang_Ptr( i ), TRUE, TRUE);
 				#if !FANG_PLATFORM_GC
 					ftex_StaggerRenderTarget(uStagger);
 				#endif
@@ -2883,8 +2883,8 @@ void CColiseumMiniGame::CheckTripWireEvents(s32 nWhichEvent, u32 uUserData, u32 
 	{
 		u32 i;
 		// Decode the EventData parameters into more usefull classes:
-		CEntity *pTripwireEntity = (CEntity*)uEventData2;
-		CEntity *pTripperEntity = (CEntity*)uEventData3;
+		CEntity *pTripwireEntity = (CEntity*)fang_Ptr( uEventData2 );
+		CEntity *pTripperEntity = (CEntity*)fang_Ptr( uEventData3 );
 		if(pTripwireEntity == NULL || pTripperEntity == NULL) 
 		{
 			return;

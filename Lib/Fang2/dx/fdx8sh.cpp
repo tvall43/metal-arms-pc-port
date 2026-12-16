@@ -2771,7 +2771,7 @@ FSTATIC void _SetPixelShader(u32 nShaderIdx)
 			{
 				f32 afData[4]={1.0f, 1.0f, 1.0f, 1.0f};
 				CFColorRGB pDestColor;
-				const CFColorMotif *pMotif = (const CFColorMotif *)FSh_pnLightMapInputRegisters[i*3+3];
+				const CFColorMotif *pMotif = (const CFColorMotif *)fang_Ptr( FSh_pnLightMapInputRegisters[i*3+3] );
 				if (pMotif)
 				{
 					pMotif->ComputeColor(&pDestColor);
@@ -3932,7 +3932,7 @@ void _SetRenderStates()
 				&& FSh_pnSurfaceInputRegisters[_aShaderRenderStates[_nShaderID].nTFactorReg])
 		{
 			//TFactor is used for things such as envmap motif. Its a generic "FACTOR" field.
-			const CFColorMotif *pMotif = (const CFColorMotif *)FSh_pnSurfaceInputRegisters[_aShaderRenderStates[_nShaderID].nTFactorReg];
+			const CFColorMotif *pMotif = (const CFColorMotif *)fang_Ptr( FSh_pnSurfaceInputRegisters[_aShaderRenderStates[_nShaderID].nTFactorReg] );
 			if (pMotif->nMotifIndex == 0)
 			{
 				pMotif->ComputeColor( &pDestColor );
@@ -3957,10 +3957,10 @@ void _SetRenderStates()
 		{ //Both diffuse and translucency types have lighting.
 			if (FSh_shaderType == SHADERTYPE_TRANSLUCENCY)
 			{
-				((const CFColorMotif *)fsh_GetGlobalRegister(FSHREG_AMBIENT))->ComputeColor( &pDestColor );
+				((const CFColorMotif *)fang_Ptr( fsh_GetGlobalRegister(FSHREG_AMBIENT) ))->ComputeColor( &pDestColor );
 				if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])
 				{
-					((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])->ComputeColor( &pDestColor2 );
+					((const CFColorMotif *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF] ))->ComputeColor( &pDestColor2 );
 					pDestColor += pDestColor2;
 					pDestColor.Clamp1();
 				}
@@ -3981,7 +3981,7 @@ void _SetRenderStates()
 					if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])
 					{
 						//If the emissive motif exists then load it into the proper register, note the value must be halved for 2X lighting.
-						((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])->ComputeColor( &pDestColor );
+						((const CFColorMotif *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF] ))->ComputeColor( &pDestColor );
 	#if FANG_LIGHTING_2X
 						_SetMaterialEmissive( D3DXVECTOR4(pDestColor.fRed*0.5f, pDestColor.fGreen*0.5f, pDestColor.fBlue*0.5f, pDestColor.fAlpha) );
 	#else
@@ -4002,7 +4002,7 @@ void _SetRenderStates()
 				{
 					if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_DMOTIF])
 					{
-						((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_DMOTIF])->ComputeColor( &pDestColor );
+						((const CFColorMotif *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_DMOTIF] ))->ComputeColor( &pDestColor );
 						d3d8mat.Diffuse.r = pDestColor.fRed;
 						d3d8mat.Diffuse.g = pDestColor.fGreen;
 						d3d8mat.Diffuse.b = pDestColor.fBlue;
@@ -4015,7 +4015,7 @@ void _SetRenderStates()
 				}
 				
 				//Calculates the mesh ambient color.
-				((const CFColorMotif *)fsh_GetGlobalRegister(FSHREG_AMBIENT))->ComputeColor( &pDestColor );
+				((const CFColorMotif *)fang_Ptr( fsh_GetGlobalRegister(FSHREG_AMBIENT) ))->ComputeColor( &pDestColor );
 				//If there is not emissive mask in this shader, then just add the emissive color to the ambient.
 				if (_aShaderRenderStates[_nShaderID].nTFactorReg == 0xff)
 				{
@@ -4023,7 +4023,7 @@ void _SetRenderStates()
 					{
 						if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])
 						{
-							((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])->ComputeColor( &pDestColor2 );
+							((const CFColorMotif *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF] ))->ComputeColor( &pDestColor2 );
 							pDestColor += pDestColor2;
 							pDestColor.Clamp1();
 						}
@@ -4252,7 +4252,7 @@ FSTATIC void _HandleLightingPass( void )
 	//Load bumpmap if it exists.
 	if ( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP] && (FSh_shaderFlags&FSh_RENDER_BUMP) )
 	{
-		if ( ((CFTexInst*)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP])->GetTexDef() )
+		if ( ((CFTexInst*)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP] ))->GetTexDef() )
 		{
 			bHasBump = TRUE;
 		}
@@ -4328,7 +4328,7 @@ FSTATIC void _HandleLightingPass( void )
 			{
 				//Setup bumpmap and normalization cubemap. Per-Pixel normalization is very important when using large polygons.
 				ftex_SetTexAddress(s+2, TRUE, TRUE);
-				fdx8tex_SetTexture(s+2, (CFTexInst *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP], s+2);
+				fdx8tex_SetTexture(s+2, (CFTexInst *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP] ), s+2);
 				FDX8_pDev->SetTexture(s+3, _pNormalizeCube);
 			}
 		
@@ -4398,7 +4398,7 @@ FSTATIC void _HandleLightingPass( void )
 			if (bHasBump)
 			{
 				//Load bumpmap and normalization cubemap.
-				fdx8tex_SetTexture(s+2, (CFTexInst *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP], s+2);
+				fdx8tex_SetTexture(s+2, (CFTexInst *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP] ), s+2);
 				FDX8_pDev->SetTexture(s+3, _pNormalizeCube);
 
 				//bumpmap can wrap.
@@ -4449,7 +4449,7 @@ void _GenerateDirectionalShaderData(CFLight *pDirLight)
 	CFColorRGBA pDestColor;
 	if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMOTIF])
 	{
-		((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMOTIF])->ComputeColor( &pDestColor );
+		((const CFColorMotif *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMOTIF] ))->ComputeColor( &pDestColor );
 		FDX8_pDev->SetVertexShaderConstant(CV_LIGHT1_DIFFUSE_PP, D3DXVECTOR4(pDirLight->m_ScaledColor.fRed*pDestColor.fRed, pDirLight->m_ScaledColor.fGreen*pDestColor.fGreen, pDirLight->m_ScaledColor.fBlue*pDestColor.fBlue, 1.0f), 1);
 	}
 	else
@@ -4498,7 +4498,7 @@ FSTATIC void _HandleSpecularPass( void )
 		_SetVertexShader(VSHADER_BASE_PERPIXELDIRECTIONAL1_SPECBUMP);
 		_SetPixelShader(PSHADER_PERPIXEL_DIRECTIONAL1_SPECBUMP);
 
-		fdx8tex_SetTexture(0, (CFTexInst *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP], 0);
+		fdx8tex_SetTexture(0, (CFTexInst *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_BUMPMAP] ), 0);
 		FDX8_pDev->SetTexture(1, pSpecTex);
 		FDX8_pDev->SetTexture(2, pSpecTex);
 				
@@ -4527,7 +4527,7 @@ FSTATIC void _HandleSpecularPass( void )
 		if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMOTIF])
 		{
 			CFColorRGBA pDestColor;
-			((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMOTIF])->ComputeColor( &pDestColor );
+			((const CFColorMotif *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMOTIF] ))->ComputeColor( &pDestColor );
 
 			FDX8_pDev->SetVertexShaderConstant(CV_LIGHT1_DIFFUSE_PP, D3DXVECTOR4(FSh_pSpecularLight->m_ScaledColor.fRed*pDestColor.fRed, FSh_pSpecularLight->m_ScaledColor.fGreen*pDestColor.fGreen, FSh_pSpecularLight->m_ScaledColor.fBlue*pDestColor.fBlue, 1.0f), 1);
 		}
@@ -4562,7 +4562,7 @@ FSTATIC void _HandleSpecularPass( void )
 
 		if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK])
 		{
-			fdx8tex_SetTexture(0, (CFTexInst *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK], 0);
+			fdx8tex_SetTexture(0, (CFTexInst *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK] ), 0);
 
 			if ( _nShaderID == (FSHADERS_VSPEC_BASIC + FSHADERS_SHADER_COUNT + FSHADERS_DIFFUSE_COUNT) )
 			{
@@ -4607,11 +4607,11 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 	}
 
 	CFTexInst *pEMBM = pLiquid->GetEMBM();
-	FShTexInst_t *pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[2];  //This is the reflection texture.
+	FShTexInst_t *pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[2] );  //This is the reflection texture.
 	FShTexInst_t *pShTexInst2;
 	if (!pShTexInst)
 	{
-		pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
+		pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[0] );
 	}
 
 	//Setup texturecord overrides.
@@ -4651,7 +4651,7 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 
 	if (_nShaderID == FSHADERS_LIQUID_MOLTEN_1LAYER)
 	{
-		pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
+		pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[0] );
 
 		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
 		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
@@ -4666,8 +4666,8 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 	}
 	else if (_nShaderID == FSHADERS_LIQUID_MOLTEN_2LAYER)
 	{
-		pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
-		pShTexInst2 = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[2];
+		pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[0] );
+		pShTexInst2 = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[2] );
 
 		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
 		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
@@ -4737,7 +4737,7 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 			fdx8_SetRenderState_DESTBLEND(D3DBLEND_SRCCOLOR);
 			fdx8_SetRenderState_BLENDOP(D3DBLENDOP_ADD);
 
-			FShTexInst_t *pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
+			FShTexInst_t *pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[0] );
 			if (pShTexInst)
 			{
 				fdx8tex_SetTexture( 0, &pShTexInst->TexInst, 0 );
@@ -4772,7 +4772,7 @@ void _HandleFastShader()
 		vShader = VSHADER_ENV_LM;
 		pShader = PSHADER_oBASE_ADD_rbENV_LIT_LM;
 
-		FShTexInst_t *pShTexInst = (FShTexInst_t *)FSh_pnLightMapInputRegisters[1];
+		FShTexInst_t *pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightMapInputRegisters[1] );
 		if (pShTexInst)
 		{
 			if( (u32)pShTexInst < 0xffffffff ) 
@@ -4856,7 +4856,7 @@ void _HandleFastShader()
 	{
 		CFColorRGBA pDestColor;
 		//TFactor is used for things such as envmap motif. Its a generic "FACTOR" field.
-		const CFColorMotif *pMotif = (const CFColorMotif *)FSh_pnSurfaceInputRegisters[_aShaderRenderStates[_nSurfaceShaderID].nTFactorReg];
+		const CFColorMotif *pMotif = (const CFColorMotif *)fang_Ptr( FSh_pnSurfaceInputRegisters[_aShaderRenderStates[_nSurfaceShaderID].nTFactorReg] );
 		if (pMotif->nMotifIndex == 0)
 		{
 			pMotif->ComputeColor( &pDestColor );
@@ -4892,7 +4892,7 @@ void _HandleFastShader()
 			if (_aShaderStageStates[_nSurfaceShaderID][i].nTexReg > -1 && i < n)
 			{
 				//Texture.
-				pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[i*2];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[i*2] );
 				
 				if (pShTexInst)
 				{
@@ -4975,7 +4975,7 @@ void _HandleFastShader()
 		//Set my z mask after the normal textures are loaded.
 		if (bSetZMask && nMask < 2)
 		{
-			pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK];
+			pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK] );
 			if (pShTexInst)
 			{
 				fdx8tex_SetTexture( nMask, &pShTexInst->TexInst, nMask );
@@ -4985,7 +4985,7 @@ void _HandleFastShader()
 		//Set my specular/envmap mask after normal textures and z mask.
 		if (bSetSMask && nMask < 2)
 		{
-			pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK];
+			pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK] );
 			if (pShTexInst)
 			{
 				fdx8tex_SetTexture( nMask, &pShTexInst->TexInst, nMask );
@@ -5029,7 +5029,7 @@ static void _TEMPShProbe( int nFast )
 	nTEMPtexfmt = 0xff;
 	if ( FSh_pnSurfaceInputRegisters[0] )
 	{
-		pTEMPinst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
+		pTEMPinst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[0] );
 		if ( pTEMPinst->TexInst.GetTexDef() )
 		{
 			pszTEMPtex = pTEMPinst->TexInst.GetTexDef()->TexInfo.szName;
@@ -5323,11 +5323,11 @@ void _SetPassDXState()
 					//Texture.
 					if (i < 3)
 					{
-						pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[i*2];
+						pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[i*2] );
 					}
 					else
 					{
-						pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[5];
+						pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[5] );
 					}
 
 					if (pShTexInst)
@@ -5415,7 +5415,7 @@ void _SetPassDXState()
 			//Set my z mask after the normal textures are loaded.
 			if (bSetZMask && nMask < 4)
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK] );
 				if (pShTexInst)
 				{
 					fdx8tex_SetTexture( nMask, &pShTexInst->TexInst, nMask );
@@ -5425,7 +5425,7 @@ void _SetPassDXState()
 			//Set my specular/envmap mask after normal textures and z mask.
 			if (bSetSMask && nMask < 4)
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK] );
 				if (pShTexInst)
 				{
 					fdx8tex_SetTexture( nMask, &pShTexInst->TexInst, nMask );
@@ -5443,7 +5443,7 @@ void _SetPassDXState()
 			//I have an emissive mask, I load it into the first texture slot (slot 0).
 			if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMASK])
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMASK];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMASK] );
 				if (pShTexInst)
 				{
 					fdx8tex_SetTexture( 0, &pShTexInst->TexInst, 0 );
@@ -5452,7 +5452,7 @@ void _SetPassDXState()
 			//I have a ZMask, I load it into texture slot 1
 			else if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK])
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK] );
 				if ( pShTexInst )
 				{
 					if( _nTexOverrideCount != 0 ) 
@@ -5526,7 +5526,7 @@ void _SetPassDXState()
 			//Emissive mask, set in the first available texture slot.
 			if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMASK])
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMASK];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMASK] );
 				if (pShTexInst)
 				{
 					fdx8tex_SetTexture( nTex, &pShTexInst->TexInst, nTex );
@@ -5536,7 +5536,7 @@ void _SetPassDXState()
 			//Zmask, set in the first available texture slot after the emissive mask (if it exists).
 			if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK])
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK] );
 				if (pShTexInst)
 				{
 					fdx8tex_SetTexture( nTex, &pShTexInst->TexInst, nTex );
@@ -5577,7 +5577,7 @@ void _SetPassDXState()
 			{
 				for (i=0; i<m_nLM; i++)
 				{
-					pShTexInst = (FShTexInst_t *)FSh_pnLightMapInputRegisters[i*3+1];
+					pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightMapInputRegisters[i*3+1] );
 					if (pShTexInst )
 					{
 						if( (u32)pShTexInst < 0xffffffff ) 
@@ -5602,7 +5602,7 @@ void _SetPassDXState()
 		else if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK] && FSh_shaderType == SHADERTYPE_TRANSLUCENCY)// && FSh_shaderType != SHADERTYPE_SPECULAR )
 		{
 			//Make sure ZMask is set for translucencies
-			pShTexInst = (FShTexInst_t *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK];
+			pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_ZMASK] );
 			if (pShTexInst)
 			{
 				fdx8tex_SetTexture( 0, &pShTexInst->TexInst, 0 );
@@ -5730,11 +5730,11 @@ void _CheckTexCoordMtx()
 			//Texture.
 			if (i < 3)
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[i*2];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[i*2] );
 			}
 			else
 			{
-				pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[5];
+				pShTexInst = (FShTexInst_t *)fang_Ptr( FSh_pnSurfaceInputRegisters[5] );
 			}
 
 			if (_pReflectTex && i==1 && _nShaderID == FSHADERS_oBASE_ADD_rbSREFLECT)

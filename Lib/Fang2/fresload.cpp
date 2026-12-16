@@ -1059,7 +1059,7 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 			u32 nSize = pMeshSizes[i];
 			
 			// Fixup the array of mesh pointers
-			VisGeoHeader.papMeshArray[i] = (FMesh_t *)((u32)VisGeoHeader.papMeshArray[i] + (u32)pMeshBase - nInitialOffset );
+			VisGeoHeader.papMeshArray[i] = (FMesh_t *)fang_Ptr( ((u32)VisGeoHeader.papMeshArray[i] + (u32)pMeshBase - nInitialOffset ) );
 
 			// Setup a unique name that reflects the world name and the volume idx
 			szMeshName[nNameLength] = (char)(i/100) + '0';

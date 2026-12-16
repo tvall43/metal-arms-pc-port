@@ -32,7 +32,7 @@
 // every reading is many times too long. The low 32 bits of the performance counter wrap after about
 // 429 s at 10 MHz, so a CFTimer interval longer than that reads too short. The macOS build reads the
 // performance counter through _RDTSC32(), so it keeps that path.
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) || defined(MA_LINUX)
 	#define _CFTIMER_USES_QPC				TRUE
 #else
 	#define _CFTIMER_USES_QPC				FALSE
@@ -343,7 +343,23 @@ void CFTimer::InitFrequencyAndPeriod( u32 nFrequency )
 
 
 
-#if !FANG_PLATFORM_XB
+#if defined(__APPLE__) || defined(MA_LINUX)
+	// arm64 has no RDTSC instruction. The performance counter takes its place, and fdx8cpu.cpp
+	// reports the frequency of that counter as the RDTSC frequency.
+	static inline u32 _RDTSC32( void ) 
+	{
+		LARGE_INTEGER Ticks;
+		QueryPerformanceCounter( &Ticks );
+		return Ticks.LowPart;
+	}
+
+	static inline u64 _RDTSC64( void ) 
+	{
+		LARGE_INTEGER Ticks;
+		QueryPerformanceCounter( &Ticks );
+		return (u64)Ticks.QuadPart;
+	}
+#elif !FANG_PLATFORM_XB
 	// Executes the CPU RDTSC instruction and returns the 32-bit low result.
 	static inline u32 _RDTSC32( void ) 
 	{
