@@ -166,6 +166,8 @@ static HMODULE _hXInputModule;
 static _PFN_XInputGetState _pfnXInputGetState;
 static _PFN_XInputSetState _pfnXInputSetState;
 static volatile BOOL _abXInputPrevConnected[ FPADIO_MAX_DEVICES ];
+// An empty slot is probed once per second (see _XInputSample).
+static DWORD _adwXInputEmptyProbeTick[ FPADIO_MAX_DEVICES ];
 
 // [R164-XINPUT-FREEZE] XInputGetState and XInputSetState used to run on the
 // sampling and game threads respectively. Wine's xinput1_3 holds a global
@@ -890,6 +892,17 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 
 	fang_MemZero( paf, sizeof( poSample->afInputValues ) );
 
+	// An empty XInput slot is probed once per second: every call walks
+	// Wine's device path even for a disconnected pad, and a pad that
+	// connects is picked up within a second. (fork dd902e2)
+	if( !_abXInputPrevConnected[ uSlot ] &&
+		( GetTickCount() - _adwXInputEmptyProbeTick[ uSlot ] ) < 1000 )
+	{
+		poSample->bValid = FALSE;
+		return;
+	}
+	_adwXInputEmptyProbeTick[ uSlot ] = GetTickCount();
+
 	EnterCriticalSection( &_oXInputCS );
 	bConnected = _pfnXInputGetState && ( _XINPUT_OK == _pfnXInputGetState( uSlot, &oState ) );
 	LeaveCriticalSection( &_oXInputCS );
@@ -903,6 +916,14 @@ static void _XInputSample( u32 uSlot, FPadio_Sample_t *poSample )
 	if( bConnected != _abXInputPrevConnected[ uSlot ] )
 	{
 		_abXInputPrevConnected[ uSlot ] = bConnected;
+		if( bConnected )
+		{
+			// A pad can connect while it still rumbles, for example after a
+			// crash of the game, so it always gets a first value sent.
+			// (fork cd0261a)
+			_awXInputLastLeft[ uSlot ]  = 0xFFFF;
+			_awXInputLastRight[ uSlot ] = 0xFFFF;
+		}
 		DEVPRINTF( "[ma] fpadio: xinput slot %u %s.\n", uSlot, bConnected ? "connected" : "disconnected" );
 
 		if( bConnected && _abFirstConnectionSeen[ uSlot ] )
@@ -1076,6 +1097,9 @@ static void _SDLShutdown( void )
 	{
 		if( _apSDLGamepads[ uIndex ] )
 		{
+			// A pad keeps its last value after the game has ended, so stop it
+			// first. SDL calls are safe from any thread. (fork b074b5c)
+			SDL_RumbleGamepad( _apSDLGamepads[ uIndex ], 0, 0, 0 );
 			SDL_CloseGamepad( _apSDLGamepads[ uIndex ] );
 			_apSDLGamepads[ uIndex ] = NULL;
 		}
@@ -1140,6 +1164,13 @@ static void _SDLRefreshDevices( BOOL bUpdateNames )
 		if( bConnected != _abSDLGamepadConnected[ uIndex ] )
 		{
 			_abSDLGamepadConnected[ uIndex ] = bConnected;
+			if( bConnected )
+			{
+				// Same policy as the XInput path: a pad that connects while it
+				// still rumbles always gets a first value sent. (fork cd0261a)
+				_awSDLLastLeft[ uIndex ]  = 0xFFFF;
+				_awSDLLastRight[ uIndex ] = 0xFFFF;
+			}
 			DEVPRINTF( "[ma] fpadio: sdl slot %u %s.\n", uIndex, bConnected ? "connected" : "disconnected" );
 
 			if( bConnected && _abFirstConnectionSeen[ uIndex ] )
@@ -1251,7 +1282,9 @@ static void _SDLSample( u32 uSlot, FPadio_Sample_t *poSample )
 // XInput's persistent state), so a held level is renewed every 500 ms.
 static void _SDLDispatchForcefeedbacks( void )
 {
-	BOOL bFocus = fdx8vid_HaveFocus();
+	// Same gate as the XInput path: unfocused or a lost display stops
+	// the motors. (fork 765b7db)
+	BOOL bFocus = ( fdx8vid_HaveFocus() && ! fdx8vid_bResetting );
 	DWORD dwNow = GetTickCount();
 	u32 uIndex;
 
@@ -2039,10 +2072,10 @@ static void _XInputDispatchForcefeedbacks( void )
 
 	EnterCriticalSection( &_oXInputCS );
 
-	// Stop rumbling while the window is unfocused: XInput keeps running while
-	// the game sits in the background, and a buzzing pad in another app is a
-	// bug, not a feature.
-	BOOL bFocus = fdx8vid_HaveFocus();
+	// Stop rumbling while the window is unfocused or the display is lost
+	// (the game thread waits in _RestoreLostDevice): a buzzing pad in
+	// another app is a bug, not a feature. (fork 765b7db)
+	BOOL bFocus = ( fdx8vid_HaveFocus() && ! fdx8vid_bResetting );
 	_XInputVibration_t oVibration;
 	_Device_t *poDevice;
 	u32 uIndex;
