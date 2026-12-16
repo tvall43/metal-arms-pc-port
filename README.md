@@ -168,6 +168,7 @@ supported source yet (see Known gaps).
 | `[Video]` | `Fullscreen` | 0 | 1 = fullscreen |
 | `[Video]` | `MovieScaling` | `fit` | Bink frame scaler: `fit` (aspect-locked, pillars where needed), `fill`, `stretch` |
 | `[Video]` | `MSAA` | 0 | Multisample anti-aliasing: `0` off, or `2`/`4`/`8`/`16` samples; uses the highest level the driver reports at or below the request (also in the launcher) |
+| `[Video]` | `FrameRateCap` | 60 | Frame-rate ceiling while the frame governor is off: the game logic was authored for the Xbox's 60 fps, so that is the default; `0` = uncapped |
 | `[Audio]` | `Volume2D`, `MinDistanceFraction` | engine defaults | Speech/UI volume and 3D sound falloff start |
 | `[Input]` | `Backend` | `SDL` | Controller path: `SDL` (SDL3 gamepad layer, the default), `XInput`, `DirectInput` (the pre-SDL Windows stack, kept for A/B testing and very old setups), or `Auto` (the R158-R165 auto-detect). `SDL3.dll` is imported at startup no matter which backend runs |
 | `[Mouse]` | `Sensitivity` | 1.0 | Mouse-look scale |
@@ -185,8 +186,12 @@ The launcher shows the same setting next to Resolution. Its **Start Dev**
 button starts in development mode with the log enabled, for machines where
 adding a `-dev` argument is awkward.
 
-The 3D world renders wide; UI/letterbox content stays in the authored 4:3
-canvas centred on screen.
+On a screen wider than 4:3, the 3D view keeps the console's vertical field of
+view and widens the horizontal one (the sniper scope zooms from the camera's
+FOV, so it does not widen the picture twice); full-screen fades cover the whole
+display, and UI/letterbox content stays in the authored 4:3 canvas centred on
+screen. Before R166 the wide screen merely kept the 4:3 horizontal FOV and
+cropped the top and bottom instead.
 
 ## Controls
 
@@ -348,6 +353,17 @@ stay intact. The work so far, in the order it mattered:
   layout with profile migration, built-in XDVDFS extractor behind the
   launcher's "Extract from ISO..." button, Bink movies scaled to any
   resolution (`fit`/`fill`/`stretch`), F12 screenshots, crash logger.
+- **Fork port (R166).** The timing, lost-device, widescreen, window and
+  gameplay-blocker work of [julian-perge's
+  fork](https://github.com/julian-perge/metal-arms-pc-port) (diverged after
+  R161) is ported: `[Video] FrameRateCap` (default 60) with a sleeping frame
+  wait, QPC frame timers, frame-time-scaled AI/camera/water constants,
+  retail-FOV widescreen, per-monitor DPI awareness with a centred movable
+  window and a display-choice combo, a lost-display wait with Retry/Cancel
+  instead of a crash on alt-tab, projected shadow/spot texture stages,
+  the impact-buffer and rumble-envelope overrun fixes, retail cutscene-skip
+  and vehicle-jump behavior, and the Coliseum inventory, lift-rider,
+  checkpoint-wire and booth-scene blockers.
 
 Known gaps:
 
