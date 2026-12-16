@@ -197,7 +197,7 @@ struct FTexInfo_t
 	////////////////////////////////////////////////////////////////////////////
 
 	char szName[FDATA_TEXNAME_LEN+1];	// ASCIIZ name of texture
-	void *pUserData;					// Pointer to user-defined data
+	FPTR32( void ) pUserData;					// Pointer to user-defined data
 
 	u8 nTexFmt;							// Texel format (See FTexFmt_e)
 	u8 nPalFmt;							// Palette format (See FTexPalFmt_e)
@@ -388,10 +388,10 @@ FCLASS_NOALIGN_PREFIX class CFTexInst
 	private:
 
 	//	void *m_pPlatformData;				// Platform specific texture instance data
-		FTexDef_t *m_pTexDef;				// Pointer to TexDef to use
+		FPTR32( FTexDef_t ) m_pTexDef;				// Pointer to TexDef to use
 
 	#if 1//FANG_PLATFORM_DX
-		FTexData_t *m_pTexBuffer[2];		// Double buffer texture data for RenderTargets
+		FPTR32( FTexData_t ) m_pTexBuffer[2];		// Double buffer texture data for RenderTargets
 		u8 m_nBufferIdx;
 	#endif
 

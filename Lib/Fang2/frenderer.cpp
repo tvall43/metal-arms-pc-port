@@ -534,7 +534,7 @@ static void _PushState( void ) {
 
 	nStateBytes = frenderer_GetStateSize( _nRenderer );
 	nTotalStateBytes = sizeof(_StateStackEntry_t) + nStateBytes;
-	pNextStateEntry = (_StateStackEntry_t *)( (u32)_pCurrentStateEntry + sizeof(_StateStackEntry_t) + _pCurrentStateEntry->nStateBytes );
+	pNextStateEntry = (_StateStackEntry_t *)fang_Ptr( ( (u32)_pCurrentStateEntry + sizeof(_StateStackEntry_t) + _pCurrentStateEntry->nStateBytes ) );
 
 	if( ((u32)pNextStateEntry + nTotalStateBytes) > (u32)_pStateStackBufferLimit ) {
 		DEVPRINTF( "frenderer::_PushState(): Out of room in state stack buffer. Try increasing Fang_ConfigDefs.nRenderer_StackBytes.\n" );

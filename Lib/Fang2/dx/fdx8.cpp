@@ -93,6 +93,8 @@
 IDirect3D8			*FDX8_pD3D;
 IDirect3DDevice8	*FDX8_pDev;
 IDirect3DSurface8	*FDX8_pSurfBack;
+u32					FDX8_nFrameDrawCalls;
+u32					FDX8_nFrameTriangles;
 IDirect3DSurface8	*FDX8_pSurfDepthStencil;
 
 D3DCAPS8			FDX8_Caps;

@@ -993,7 +993,7 @@ static BOOL _MovieDrawQuad( IDirect3DTexture8 *pTexture, u32 uBackW, u32 uBackH,
 		{ fDstL, fDstB, 0.0f, 1.0f, fU0, fV1 },
 		{ fDstR, fDstB, 0.0f, 1.0f, fU1, fV1 }
 	};
-	const HRESULT hr = FDX8_pDev->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, aVertices,
+	const HRESULT hr = fdx8_DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, aVertices,
 		sizeof(aVertices[0]) );
 	if( FAILED( hr ) ) {
 		DEVPRINTF( "[ FMOVIE2 ] Error : movie quad draw failed, hr=0x%08X\n", (unsigned)hr );

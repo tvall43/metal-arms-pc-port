@@ -59,6 +59,39 @@
 extern IDirect3D8			*FDX8_pD3D;
 extern IDirect3DDevice8		*FDX8_pDev;
 extern IDirect3DSurface8	*FDX8_pSurfBack;
+
+// Draw calls and triangles since the last buffer swap. The frame capture of the macOS checks
+// reports them, and every draw call of the engine goes through the four functions below.
+extern u32					FDX8_nFrameDrawCalls;
+extern u32					FDX8_nFrameTriangles;
+
+FINLINE void fdx8_CountDraw( D3DPRIMITIVETYPE nPrimType, UINT nPrimCount ) {
+	FDX8_nFrameDrawCalls++;
+	if( nPrimType == D3DPT_TRIANGLELIST || nPrimType == D3DPT_TRIANGLESTRIP || nPrimType == D3DPT_TRIANGLEFAN ) {
+		FDX8_nFrameTriangles += nPrimCount;
+	}
+}
+
+FINLINE HRESULT fdx8_DrawPrimitive( D3DPRIMITIVETYPE nPrimType, UINT nStartVertex, UINT nPrimCount ) {
+	fdx8_CountDraw( nPrimType, nPrimCount );
+	return FDX8_pDev->DrawPrimitive( nPrimType, nStartVertex, nPrimCount );
+}
+
+FINLINE HRESULT fdx8_DrawIndexedPrimitive( D3DPRIMITIVETYPE nPrimType, UINT nMinIndex, UINT nVertexCount, UINT nStartIndex, UINT nPrimCount ) {
+	fdx8_CountDraw( nPrimType, nPrimCount );
+	return FDX8_pDev->DrawIndexedPrimitive( nPrimType, nMinIndex, nVertexCount, nStartIndex, nPrimCount );
+}
+
+FINLINE HRESULT fdx8_DrawPrimitiveUP( D3DPRIMITIVETYPE nPrimType, UINT nPrimCount, const void *pVertices, UINT nVertexBytes ) {
+	fdx8_CountDraw( nPrimType, nPrimCount );
+	return FDX8_pDev->DrawPrimitiveUP( nPrimType, nPrimCount, pVertices, nVertexBytes );
+}
+
+FINLINE HRESULT fdx8_DrawIndexedPrimitiveUP( D3DPRIMITIVETYPE nPrimType, UINT nMinIndex, UINT nVertexCount, UINT nPrimCount,
+											 const void *pIndices, D3DFORMAT nIndexFormat, const void *pVertices, UINT nVertexBytes ) {
+	fdx8_CountDraw( nPrimType, nPrimCount );
+	return FDX8_pDev->DrawIndexedPrimitiveUP( nPrimType, nMinIndex, nVertexCount, nPrimCount, pIndices, nIndexFormat, pVertices, nVertexBytes );
+}
 extern IDirect3DSurface8	*FDX8_pSurfDepthStencil;
 
 extern D3DCAPS8				FDX8_Caps;

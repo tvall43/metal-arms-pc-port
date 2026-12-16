@@ -1028,7 +1028,7 @@ static void *_Malloc( u32 nBytes, u32 nByteAlignment ) {
 		return NULL;
 	}
 
-	pUserMemBlock = (void *)FMATH_BYTE_ALIGN_UP( (u32)pMallocMemBlock + sizeof(_MallocInfo_t), nByteAlignment );
+	pUserMemBlock = (void *)fang_Ptr( FMATH_BYTE_ALIGN_UP( (u32)pMallocMemBlock + sizeof(_MallocInfo_t), nByteAlignment ) );
 
 	pInfo = (_MallocInfo_t *)pUserMemBlock - 1;
 	FASSERT( (u32)pInfo >= (u32)pMallocMemBlock );

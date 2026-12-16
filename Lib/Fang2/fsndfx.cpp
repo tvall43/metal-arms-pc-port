@@ -550,7 +550,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 	// load the referenced wav bank
 	pHeader->BankHandle = faudio_LoadBank( pHeader->pszBankName );
 	if( pHeader->BankHandle == FAUDIO_INVALID_HANDLE ) {
-		DEVPRINTF( "fsndfx _ResLoadCreate(): The sound fx bank '%s' could not load the referenced wav bank '%s'.\n", pszResName, pHeader->pszBankName );
+		DEVPRINTF( "fsndfx _ResLoadCreate(): The sound fx bank '%s' could not load the referenced wav bank '%s'.\n", pszResName, (cchar *)pHeader->pszBankName );
 		return FALSE;
 	}
 	
@@ -573,9 +573,9 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 				
 				if( pPlay->WavHandle == FAUDIO_INVALID_HANDLE ) {
 					DEVPRINTF( "fsndfx _ResLoadCreate(): The sound tag '%s' references '%s' which is not included in the wav bank '%s'.\n",
-										pSeq[i].pszName,
-										pPlay->pszWavName,
-										pHeader->pszBankName );
+										(cchar *)pSeq[i].pszName,
+										(cchar *)pPlay->pszWavName,
+										(cchar *)pHeader->pszBankName );
 					// Nate - Don't fail the entire bank just because a single sound fails
 					//return FALSE;
 				}

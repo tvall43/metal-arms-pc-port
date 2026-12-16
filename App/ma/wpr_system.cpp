@@ -2858,6 +2858,20 @@ static BOOL _Draw( void ) {
 	f32 fScaleMultiplier = _pViewportOrtho3D->Res.x * (1.0f/640.0f);
 	FViewport_t *pPrevViewport;
 
+	// tools/check_macos.sh waits for one of these two lines before it reads a frame.
+	{
+		static BOOL _bTitleLogged = FALSE;
+		static BOOL _bMainMenuLogged = FALSE;
+
+		if( _MenuState.nMode == WPR_DATATYPES_MODES_MA_DEMO && !_bTitleLogged ) {
+			_bTitleLogged = TRUE;
+			DEVPRINTF( "[ma] screen: title\n" );
+		} else if( _MenuState.nMode == WPR_DATATYPES_MODES_MAIN_MENU && !_bMainMenuLogged ) {
+			_bMainMenuLogged = TRUE;
+			DEVPRINTF( "[ma] screen: main menu\n" );
+		}
+	}
+
 	/////////////////////////////
 	// do the mode specific draw
 	switch( _MenuState.nMode ) {

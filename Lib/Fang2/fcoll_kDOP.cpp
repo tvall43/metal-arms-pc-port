@@ -406,7 +406,7 @@ static void _TestDOPWithMesh( FMesh_Coll_TransformedkDOP_t *pkDOP )
 		#if FANG_PLATFORM_GC
 			FkDOP_CNormal_t *pNormals = (FkDOP_CNormal_t *)((u32)pTestNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pTestNode->nTriCount * 3, 4));
 		#elif FANG_PLATFORM_DX
-			FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pTestNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pTestNode->nTriCount * 3, 4));
+			FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)fang_Ptr( ((u32)pTestNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pTestNode->nTriCount * 3, 4)) );
 //ARG - >>>>>
 		#elif FANG_PLATFORM_PS2
 			FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pTestNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pTestNode->nTriCount * 3, 4));

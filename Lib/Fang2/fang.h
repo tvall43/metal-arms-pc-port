@@ -722,6 +722,10 @@ extern void* fang_ConvertEndian( void *ptr );
 s8 fang_ConvertEndian( s8 num );
 u8 fang_ConvertEndian( u8 num );
 char fang_ConvertEndian( char num );
+#if defined(__LP64__) && defined(__cplusplus)
+	// The endian change of a 4-byte pointer field works on its stored 32 bits.
+	template< class T > inline CFPtr32< T > fang_ConvertEndian( CFPtr32< T > Field ) { Field.m_nLowBits = fang_ConvertEndian( Field.m_nLowBits ); return Field; }
+#endif
 
 
 

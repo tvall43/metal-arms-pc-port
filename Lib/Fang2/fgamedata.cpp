@@ -118,6 +118,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 static BOOL _FixupPtrsAndValidateData( FDataGamFile_Header_t *pHeader );
 static BOOL _DoFieldAndEntryTypesMatch( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ); 
 static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry );
+static inline u32 _EntryAlignment( const FGameData_TableEntry_t *pEntry );
 static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry, void *pDest );
 static FGameDataFileHandle_t _GetFileHandleFromTableHandle( FGameDataTableHandle_t hTableHandle );
 static void _CreateFilenameString( BOOL bFresTypeString, cchar *pszFilename );
@@ -619,6 +620,7 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 	// make sure that our memory vars make sense
 	u32 nTableEntryIndex, nFieldIndex, nEntryMemTotal = 0;
 	for( nTableEntryIndex=0; nTableEntryIndex<nNumTableEntries; nTableEntryIndex++ ) {
+		nEntryMemTotal = FMATH_BYTE_ALIGN_UP( nEntryMemTotal, _EntryAlignment( &paTableEntries[nTableEntryIndex] ) );
 		nEntryMemTotal += paTableEntries[nTableEntryIndex].nBytesForData;
 	}	
 	if( nNumDestBytes == 0 || nEntryMemTotal > nNumDestBytes ) {
@@ -672,7 +674,7 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 				fgamedata_GetTableName(hTableHandle), (int)nFieldIndex,
 				(unsigned) pField->nDataType, (unsigned) pEntry->GetDataType(),
 				( ( pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) && pField->pszValue ) ? ", retail value: " : "",
-				( ( pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) && pField->pszValue ) ? pField->pszValue : "" );			return FALSE;
+				( ( pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) && pField->pszValue ) ? (cchar *)pField->pszValue : "" );			return FALSE;
 		}
 		
 		// calculate the number of bytes needed to store the requested data
@@ -707,6 +709,7 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 
 	// copy the fields
 	u8 *pCurrentDest = (u8 *)pDest;
+	u32 nDestOffset = 0;
 	for( nTableEntryIndex=0; nTableEntryIndex<nNumTableEntries ; ++nTableEntryIndex ) {
 		// grab a ptr to our field
 		nFieldIndex = nFieldStartIndex + ( ( pu8FieldMap ) ? pu8FieldMap[nTableEntryIndex] : nTableEntryIndex );
@@ -714,13 +717,15 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 		pEntry = &paTableEntries[nTableEntryIndex];
 
 		// copy the requested field
+		nDestOffset = FMATH_BYTE_ALIGN_UP( nDestOffset, _EntryAlignment( pEntry ) );
+		pCurrentDest = (u8 *)pDest + nDestOffset;
 		if( !_CopyField( pField, pEntry, pCurrentDest ) ) {
 			DEVPRINTF( "fgamedata_GetTableData(): Problem while copying the %d'th field.\n", nFieldIndex );
 			return FALSE;
 		}
 
 		// advance our ptr
-		pCurrentDest += pEntry->nBytesForData;
+		nDestOffset += pEntry->nBytesForData;
 	}
 
 	return TRUE;
@@ -929,6 +934,50 @@ static BOOL _DoFieldAndEntryTypesMatch( FDataGamFile_Field_t *pField, const FGam
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// Returns the width of the pointer field that a vocabulary entry describes. A structure
+// that the vocabulary fills holds a real pointer, which is 8 bytes wide in the 64-bit build,
+// or a u32 that the game turns back into a pointer with fang_Ptr().
+static inline u32 _PointerBytes( const FGameData_TableEntry_t *pEntry ) {
+	return ( pEntry->nBytesForData >= sizeof( void * ) ) ? sizeof( void * ) : sizeof( u32 );
+}
+
+// Returns the alignment of the structure member that a vocabulary entry fills. The reader
+// writes the members one after the other. In the 64-bit build the compiler puts padding in
+// front of an 8-byte pointer member, and the reader must skip the same padding. The compiler
+// also pads in front of a nested structure that holds a pointer and behind it, and the
+// vocabulary marks those members with FGAMEDATA_FLAGS_MEMBER_AT_POINTER_ALIGNMENT. The 32-bit
+// build has no padding in front of any member.
+static inline u32 _EntryAlignment( const FGameData_TableEntry_t *pEntry ) {
+#if defined(__LP64__)
+	const u32 nPointerFlags = FGAMEDATA_FLAGS_STRING_PTR_ONLY | FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL |
+							  FGAMEDATA_FLAGS_STRING_TO_TEXDEF | FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE |
+							  FGAMEDATA_FLAGS_STRING_TO_MESH | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_GROUP |
+							  FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET | FGAMEDATA_FLAGS_STRING_TO_EXPLODE_GROUP |
+							  FGAMEDATA_FLAGS_STRING_TO_SOUND_GROUP | FGAMEDATA_FLAGS_STRING_TO_DAMAGE_PROFILE |
+							  FGAMEDATA_FLAGS_STRING_TO_ARMOR_PROFILE | FGAMEDATA_FLAGS_STRING_TO_DECAL_DEF;
+	u8 nDataType = pEntry->GetDataType();
+
+	if( pEntry->nFlags & FGAMEDATA_FLAGS_MEMBER_AT_POINTER_ALIGNMENT ) {
+		return sizeof( void * );
+	}
+	if( ( nDataType == FGAMEDATA_VAR_TYPE_STRING || nDataType == FGAMEDATA_VAR_TYPE_WIDESTRING ) &&
+		( pEntry->nFlags & nPointerFlags ) && pEntry->nBytesForData == sizeof( void * ) ) {
+		return sizeof( void * );
+	}
+#endif
+	return 1;
+}
+
+// Stores a pointer in the field of a vocabulary entry and returns the number of bytes written.
+static inline u32 _StorePointer( void *pDest, const void *pValue, const FGameData_TableEntry_t *pEntry ) {
+	if( _PointerBytes( pEntry ) == sizeof( void * ) ) {
+		*(const void **)pDest = pValue;
+	} else {
+		*(u32 *)pDest = (u32)pValue;
+	}
+	return _PointerBytes( pEntry );
+}
+
 // it is assumed that _DoFieldAndEntryTypesMatch has already been called and both parameter's types match
 static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ) {
 
@@ -936,8 +985,20 @@ static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGam
 		
 		if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_ONLY ) {
 			// we only need a char *
-			return ( sizeof( char * ) );
+			return _PointerBytes( pEntry );
 		}
+
+#if defined(__LP64__)
+		// _CopyField() stores a full pointer for these flags. An entry that declares fewer
+		// bytes must fail the read here, because the store would run into the next member.
+		if( pEntry->nFlags & ( FGAMEDATA_FLAGS_STRING_TO_TEXDEF | FGAMEDATA_FLAGS_STRING_TO_MESH |
+							   FGAMEDATA_FLAGS_STRING_TO_DEBRIS_GROUP | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET |
+							   FGAMEDATA_FLAGS_STRING_TO_EXPLODE_GROUP | FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE |
+							   FGAMEDATA_FLAGS_STRING_TO_SOUND_GROUP | FGAMEDATA_FLAGS_STRING_TO_DAMAGE_PROFILE |
+							   FGAMEDATA_FLAGS_STRING_TO_ARMOR_PROFILE | FGAMEDATA_FLAGS_STRING_TO_DECAL_DEF ) ) {
+			return sizeof( void * );
+		}
+#endif
 		
 		if( !(pEntry->nFlags & FGAMEDATA_FLAGS_STRING_FAIL_ON_OVERFLOW) ) {
 			// truncate to pEntry->nBytesForData
@@ -958,7 +1019,7 @@ static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGam
 		
 		if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_ONLY ) {
 			// we only need a wchar *
-			return ( sizeof( wchar * ) );
+			return _PointerBytes( pEntry );
 		}
 		
 		if( !(pEntry->nFlags & FGAMEDATA_FLAGS_STRING_FAIL_ON_OVERFLOW) ) {
@@ -1000,15 +1061,11 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 									  FGAMEDATA_FLAGS_STRING_TO_DECAL_DEF ) ) {
 					// Set string pointer to zero...
 					FASSERT( pEntry->nBytesForData >= sizeof( char * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = NULL;
-					nNumBytesWritten = sizeof( char * );
+					nNumBytesWritten = _StorePointer( pDest, NULL, pEntry );
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE ) {
 					// Set string pointer to invalid handle...
 					FASSERT( pEntry->nBytesForData >= sizeof( char * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = FPARTICLE_INVALID_HANDLE;
-					nNumBytesWritten = sizeof( char * );
+					nNumBytesWritten = _StorePointer( pDest, FPARTICLE_INVALID_HANDLE, pEntry );
 				} else {
 					// Set first byte of string to NULL...
 					if( pEntry->nBytesForData ) {
@@ -1021,22 +1078,17 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 				// Value is not "none"...
 
 				if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL ) {
-					u32 *pnAddress = (u32 *)pDest;
-					nNumBytesWritten = sizeof( char * );			
-
 					if( pField->pszValue == NULL ) {
-						*pnAddress = 0;
+						nNumBytesWritten = _StorePointer( pDest, NULL, pEntry );
 					} else {
 						// copy the string into the "Main" string table and store the pointer
 						cchar *pszMainStringTableString = CFStringTable::AddString( "Main", (cchar *)pField->pszValue );
-						*pnAddress = (u32)pszMainStringTableString;
+						nNumBytesWritten = _StorePointer( pDest, pszMainStringTableString, pEntry );
 					}
 
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_ONLY ) {
 					// store the address to the value string
-					u32 *pAddress = (u32 *)pDest;
-					*pAddress = (u32)pField->pszValue;
-					nNumBytesWritten = sizeof( char * );
+					nNumBytesWritten = _StorePointer( pDest, (cchar *)pField->pszValue, pEntry );
 
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE ) {
 					// get a SFX handle for the string value and save the handle
@@ -1149,15 +1201,11 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 									  FGAMEDATA_FLAGS_STRING_TO_MOTIF_BASE | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET ) ) {
 					// Set string pointer to zero...
 					FASSERT( pEntry->nBytesForData >= sizeof( u16 * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = NULL;
-					nNumBytesWritten = sizeof( u16 * );
+					nNumBytesWritten = _StorePointer( pDest, NULL, pEntry );
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE ) {
 					// Set string pointer to invalid handle...
 					FASSERT( pEntry->nBytesForData >= sizeof( u16 * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = FPARTICLE_INVALID_HANDLE;
-					nNumBytesWritten = sizeof( u16 * );
+					nNumBytesWritten = _StorePointer( pDest, FPARTICLE_INVALID_HANDLE, pEntry );
 				} else {
 					// Set first byte of string to NULL...
 					if( pEntry->nBytesForData ) {
@@ -1170,22 +1218,17 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 				// Value is not "none"...
 
 				if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL ) {
-					u32 *pnAddress = (u32 *)pDest;
-					nNumBytesWritten = sizeof( u16 * );			
-
 					if( pField->pwszValue == NULL ) {
-						*pnAddress = 0;
+						nNumBytesWritten = _StorePointer( pDest, NULL, pEntry );
 					} else {
 						// copy the string into the "Main" string table and store the pointer
 						cwchar *pwszMainStringTableString = CFStringTable::AddString( "Main", (cwchar *)pField->pwszValue );
-						*pnAddress = (u32)pwszMainStringTableString;
+						nNumBytesWritten = _StorePointer( pDest, pwszMainStringTableString, pEntry );
 					}
 
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_ONLY ) {
 					// store the address to the value string
-					u32 *pAddress = (u32 *)pDest;
-					*pAddress = (u32)pField->pwszValue;
-					nNumBytesWritten = sizeof( u16 * );
+					nNumBytesWritten = _StorePointer( pDest, (cwchar *)pField->pwszValue, pEntry );
 
 				} else if( pEntry->nFlags & ( FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE | FGAMEDATA_FLAGS_STRING_TO_TEXDEF |
 											  FGAMEDATA_FLAGS_STRING_TO_MESH | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_GROUP |
@@ -1195,9 +1238,7 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 					// THESE FLAGS ARE NOT SUPPORTED FOR WIDESTRINGS!
 					FASSERT_MSG( 1, "Invalid usage of FGAMEDATA_FLAGS_STRINGS_* with a wide string resource!\n");  
 					FASSERT( pEntry->nBytesForData >= sizeof( u16 * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = NULL;
-					nNumBytesWritten = sizeof( u16 * );
+					nNumBytesWritten = _StorePointer( pDest, NULL, pEntry );
 
 				} else {
 					// copy the string, including the NULL 
@@ -1392,7 +1433,7 @@ static FGameDataFileHandle_t _LoadFieldStringCsvFile( FDataGamFile_Table_t *pTab
 
 	// pField must point to a string
 	if( pField->nDataType != FDATA_GAMEFILE_DATA_TYPE_STRING ) {
-		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Field [%d] of the table named '%s' is not a string so no file could be loaded.\n", nFieldIndex, pTable->pszKeyString );
+		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Field [%d] of the table named '%s' is not a string so no file could be loaded.\n", nFieldIndex, (cchar *)pTable->pszKeyString );
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
 	// get the header to determine where to load this file
@@ -1412,7 +1453,7 @@ static FGameDataFileHandle_t _LoadFieldStringCsvFile( FDataGamFile_Table_t *pTab
 		cchar *pszFilename = fgamedata_GetFileNameFromTableHandle( _TP_2_TH( pTable ) );
 
 		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Could not load file '%s', as referenced in file '%s', table '%s', field [%d].\n",
-				   pField->pszValue, pszFilename ? pszFilename : "unknown", pTable->pszKeyString, nFieldIndex );
+				   (cchar *)pField->pszValue, pszFilename ? pszFilename : "unknown", (cchar *)pTable->pszKeyString, nFieldIndex );
 	}
 	
 	return hFile;

@@ -73,9 +73,9 @@ struct FDX8MeshCluster_t
 	u8  nPartID;
 	u8  nLODID;
 
-	void *pPushBuffer;					// Push buffer for this cluster (if non-NULL)
+	FPTR32( void ) pPushBuffer;					// Push buffer for this cluster (if non-NULL)
 	FDX8MeshTriList_t TriList;			// List of triangles
-	FDX8MeshStrip_t *paStripBuffer;		// Pointer to the strips for the cluster
+	FPTR32( FDX8MeshStrip_t ) paStripBuffer;		// Pointer to the strips for the cluster
 };
 
 
@@ -83,7 +83,7 @@ struct FDX8MeshCluster_t
 //
 struct FDX8MeshMaterial_t
 {
-	FDX8MeshCluster_t *aCluster;
+	FPTR32( FDX8MeshCluster_t ) aCluster;
 	u32 nClusterCount;
 };
 
@@ -104,12 +104,12 @@ typedef struct FDX8Mesh_s
 
 	CFSphere	AtRestBoundSphere_MS;		// Used only when nSegCount is 0
 
-	FMesh_t		*pMesh;						// Pointer to platform-independent base object
+	FPTR32( FMesh_t ) pMesh;						// Pointer to platform-independent base object
 
-	FDX8VB_t	*aVB;						// Array of vertex buffer descriptors
-	CFVec3		**apCollVertBuffer;			// Array of Collision vertex buffers
-	u16			*anIndicesCount;			// Number of indices used by this mesh in each IB
-	void		**apDXIB;					// Pointer to an array of index buffers (array of u16s)
+	FPTR32( FDX8VB_t ) aVB;						// Array of vertex buffer descriptors
+	FPTR32( CFVec3 * ) apCollVertBuffer;			// Array of Collision vertex buffers
+	FPTR32( u16 ) anIndicesCount;			// Number of indices used by this mesh in each IB
+	FPTR32( FPTR32( void ) ) apDXIB;					// Pointer to an array of index buffers (array of u16s)
 
 } FDX8Mesh_t;
 

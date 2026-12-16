@@ -341,7 +341,7 @@ void fmesh_Coll_TestSphereWithDOPs( const FMesh_Coll_SphereTest_t *pTest )
 		
 		// This node is a leaf so we need to test collision against the tris
 		
-		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));
+		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)fang_Ptr( ((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4)) );
 		
 		// Uncompress the verts & normals
 		u16 nVert, *pVertIdx = (u16 *)pNode->pTriData;
@@ -667,7 +667,7 @@ void fmesh_Coll_TestRayWithDOPs_NoBF( FMesh_Coll_RayTest_t *pTest )
 		// THIS NODE IS A LEAF SO WE NEED TO TEST FOR COLLISION AGAINST THE TRIS
 		//
 		
-		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));
+		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)fang_Ptr( ((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4)) );
 		
 		// Uncompress the verts & normals
 		u16 nVert, *pVertIdx = (u16 *)pNode->pTriData;
@@ -890,7 +890,7 @@ void fmesh_Coll_TestRayWithDOPs_BF( FMesh_Coll_RayTest_t *pTest )
 		// THIS NODE IS A LEAF SO WE NEED TO TEST FOR COLLISION AGAINST THE TRIS
 		//
 		
-		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));
+		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)fang_Ptr( ((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4)) );
 		
 		// Uncompress the verts & normals
 		u16 nVert, *pVertIdx = (u16 *)pNode->pTriData;
@@ -1237,7 +1237,7 @@ BOOL fmesh_Coll_TestProjSphereWithDOPs( FMesh_Coll_ProjSphereTest_t *pTest )
 		// THIS NODE IS A LEAF SO WE NEED TO TEST FOR COLLISION AGAINST THE TRIS
 		//
 		
-		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));
+		FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)fang_Ptr( ((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4)) );
 		
 		// Uncompress the verts & normals
 		u16 nVert, *pVertIdx = (u16 *)pNode->pTriData;

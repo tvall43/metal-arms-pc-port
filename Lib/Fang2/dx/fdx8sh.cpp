@@ -5707,7 +5707,7 @@ void fsh_RenderFogPass()
 	quad[2].vTex[0].x = 0.0f;
 	quad[2].vTex[0].y = 4.0f;
 
-	FDX8_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(RenderPlaneVtx_t));
+	fdx8_DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(RenderPlaneVtx_t));
 
 	fdx8tex_SetTexture(0, NULL, 0);
 }
@@ -7061,7 +7061,7 @@ void fsh_RenderPlane(u32 nPlaneID, f32 fScaleU, f32 fScaleV, f32 fScrollU, f32 f
 	//TEMP(R47): the UP draw had no failure check -- a silent INVALIDCALL here
 	//made invisible liquids undiagnosable (logged once per plane).
 	{
-		HRESULT hrUP = FDX8_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
+		HRESULT hrUP = fdx8_DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
 		if ( FAILED( hrUP ) )
 		{
 			static u32 _s_nRPLDLogged = 0;
@@ -7084,7 +7084,7 @@ void fsh_RenderPlane(u32 nPlaneID, f32 fScaleU, f32 fScaleV, f32 fScrollU, f32 f
 
 		fdx8_SetRenderState_ZWRITEENABLE( TRUE );
 
-		FDX8_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
+		fdx8_DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
 	}
 	else if (pPlane->nType&RP_REFLECT && pPlane->nType&RP_REFRACT)
 	{
@@ -7098,7 +7098,7 @@ void fsh_RenderPlane(u32 nPlaneID, f32 fScaleU, f32 fScaleV, f32 fScrollU, f32 f
 			fdx8_SetRenderState_BLENDOP(D3DBLENDOP_ADD);
 
 			_SetupWaterStatesPass2(pPlane, pEMBM, fScrollU, fScrollV);
-			FDX8_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
+			fdx8_DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
 		}
 	}
 
@@ -7118,7 +7118,7 @@ void fsh_RenderPlane(u32 nPlaneID, f32 fScaleU, f32 fScaleV, f32 fScrollU, f32 f
 			for (n=0; n<nQuad-1; n++)
 			{
 				_MoveUp(fYOffs);
-				FDX8_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
+				fdx8_DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, pPlane->Quad, sizeof(RenderPlaneVtx_t));
 				fYOffs += fDeltaY;
 			}
 		}
@@ -7248,7 +7248,7 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 			fdx8_SetRenderState_ZWRITEENABLE( TRUE );
 		}
 
-		FDX8_pDev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
+		fdx8_DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
 
 		if ( (pLayer0 && !(nType&RP_TEXTURE)) || (pLayer1 && (nType&RP_TEXTURE)) )
 		{
@@ -7280,7 +7280,7 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 			fdx8_SetRenderState_DESTBLEND(D3DBLEND_ONE);
 			fdx8_SetRenderState_BLENDOP(D3DBLENDOP_ADD);
 
-			FDX8_pDev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
+			fdx8_DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
 		}
 	}
 	else if (pLayer0)
@@ -7326,7 +7326,7 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 		FDX8_pDev->SetPixelShaderConstant(0, afData, 1);
 		//molten states
 
-		FDX8_pDev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
+		fdx8_DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
 
 		u32 nQuad=11, n;
 		f32 fDeltaY=0.001f;
@@ -7382,7 +7382,7 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 				for (n=0; n<nQuad-1; n++)
 				{
 					_MoveOut(fYOffs, vFwd);
-					FDX8_pDev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
+					fdx8_DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, nVtx, nPrim, pIdx, D3DFMT_INDEX16, pMesh, sizeof(LiquidFallVtx));
 					fYOffs += fDeltaY;
 				}
 			}

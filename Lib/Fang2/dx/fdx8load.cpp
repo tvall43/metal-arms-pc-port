@@ -156,7 +156,7 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 	pDX8Mesh->pMesh = pNewMesh; // Manually fixup this pointer, because it is always originally NULL
 	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->aVB, FDX8VB_t );
 	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->anIndicesCount, u16 );
-	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->apDXIB, void* );
+	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->apDXIB, FPTR32( void ) );
 	for ( i = 0; i < pDX8Mesh->nIBCount; i++ )
 	{
 		__FIXUP_LOAD_MESH_POINTER( pDX8Mesh->apDXIB[i], void );

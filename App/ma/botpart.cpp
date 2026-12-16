@@ -782,7 +782,7 @@ void CBotPart::_VerletConstraintCallback( CFVerlet *pVerlet ) {
 
 
 #define _VOCAB_ANCHOR																\
-	FGAMEDATA_VAR_TYPE_FLOAT|														\
+	FGAMEDATA_VAR_TYPE_FLOAT| FGAMEDATA_FLAGS_MEMBER_AT_POINTER_ALIGNMENT |			\
 	FGAMEDATA_FLAGS_CONVERT_TO_U32 | FGAMEDATA_FLAGS_FLOAT_CHECK_RANGE_AND_FAIL,	\
 	sizeof( u32 ),																	\
 	F32_DATATABLE_0,																			\

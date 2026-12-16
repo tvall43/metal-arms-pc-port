@@ -1168,8 +1168,8 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 	u32 uIndex, uSize, uTotalSize;
 
 	uTotalSize         = ( sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * ( sizeof( FDataWvbFile_Wave_t ) + sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
-	poWaveSource       = (FDataWvbFile_Wave_t *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) );
-	poWaveformatSource = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	poWaveSource       = (FDataWvbFile_Wave_t *)fang_Ptr( ( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) ) );
+	poWaveformatSource = (FDX8Data_WaveFormatEx_t *)fang_Ptr( ( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) ) );
 
 	for( uIndex = 0; uIndex < poBankSource->uWaves; ++uIndex, ++poWaveSource, ++poWaveformatSource )
 	{
@@ -1200,15 +1200,15 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	//// Uncompress audio.
 	//
-	poBankSource->pData            = (void *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
-	poBankDestination->pData       = (void *)( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) + ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	poBankSource->pData            = (void *)fang_Ptr( ( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) ) );
+	poBankDestination->pData       = (void *)fang_Ptr( ( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) + ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) ) );
 	poBankDestination->uDataLength = ( uTotalSize - sizeof( FDataWvbFile_Bank_t ) - ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
 
-	poWaveSource                   = (FDataWvbFile_Wave_t *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) );
-	poWaveformatSource             = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	poWaveSource                   = (FDataWvbFile_Wave_t *)fang_Ptr( ( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) ) );
+	poWaveformatSource             = (FDX8Data_WaveFormatEx_t *)fang_Ptr( ( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) ) );
 
-	poWaveDestination              = (FDataWvbFile_Wave_t *)( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) );
-	poWaveformatDestination        = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveDestination + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	poWaveDestination              = (FDataWvbFile_Wave_t *)fang_Ptr( ( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) ) );
+	poWaveformatDestination        = (FDX8Data_WaveFormatEx_t *)fang_Ptr( ( (u32)poWaveDestination + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) ) );
 
 	for( uIndex = 0; uIndex < poBankSource->uWaves; ++uIndex, ++poWaveSource, ++poWaveDestination, ++poWaveformatSource, ++poWaveformatDestination )
 	{
@@ -1699,7 +1699,7 @@ void faudio_Work( void )
 							poBank = (FDataWvbFile_Bank_t *)fang_Ptr( (poWave->oBankHandle) );
 
 							_oBufferDescription.dwBufferBytes = poWave->uLength;
-							_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
+							_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)fang_Ptr( ( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
 
 							if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitter->poDSBuffer ), NULL ) ) )
 							{
@@ -1720,7 +1720,7 @@ void faudio_Work( void )
 
 							FASSERT( poWave->uLength == dwData );
 
-							fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
+							fang_MemCopy( pData, (void *)fang_Ptr( ( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ) ), poWave->uLength );
 
 							if( FAILED( poRealEmitter->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
 							{
@@ -1812,7 +1812,7 @@ void faudio_Work( void )
 							poBank = (FDataWvbFile_Bank_t *)fang_Ptr( (poWave->oBankHandle) );
 
 							_oBufferDescription.dwBufferBytes = poWave->uLength;
-							_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
+							_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)fang_Ptr( ( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
 
 							if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitterCull->poDSBuffer ), NULL ) ) )
 							{
@@ -1835,7 +1835,7 @@ void faudio_Work( void )
 
 							FASSERT( poWave->uLength == dwData );
 
-							fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
+							fang_MemCopy( pData, (void *)fang_Ptr( ( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ) ), poWave->uLength );
 
 							if( FAILED( poRealEmitterCull->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
 							{
@@ -1889,7 +1889,7 @@ void faudio_Work( void )
 								poBank = (FDataWvbFile_Bank_t *)fang_Ptr( (poWave->oBankHandle) );
 
 								_oBufferDescription.dwBufferBytes = poWave->uLength;
-								_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
+								_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)fang_Ptr( ( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
 
 								if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitter->poDSBuffer ), NULL ) ) )
 								{
@@ -1920,7 +1920,7 @@ void faudio_Work( void )
 
 								FASSERT( poWave->uLength == dwData );
 
-								fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
+								fang_MemCopy( pData, (void *)fang_Ptr( ( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ) ), poWave->uLength );
 
 								if( FAILED( poRealEmitter->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
 								{
@@ -2023,7 +2023,7 @@ void faudio_Work( void )
 								poBank = (FDataWvbFile_Bank_t *)fang_Ptr( (poWave->oBankHandle) );
 
 								_oBufferDescription.dwBufferBytes = poWave->uLength;
-								_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
+								_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)fang_Ptr( ( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
 
 								if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitterCull->poDSBuffer ), NULL ) ) )
 								{
@@ -2057,7 +2057,7 @@ void faudio_Work( void )
 
 								FASSERT( poWave->uLength == dwData );
 
-								fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
+								fang_MemCopy( pData, (void *)fang_Ptr( ( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ) ), poWave->uLength );
 
 								if( FAILED( poRealEmitterCull->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
 								{
@@ -2566,7 +2566,7 @@ BOOL faudio_IsValidWaveHandle( FAudio_WaveHandle_t oWaveHandle )
 
 	while( poBank )
 	{
-		poWave = (FDataWvbFile_Wave_t *)( (u32)poBank + sizeof( FDataWvbFile_Bank_t ) );
+		poWave = (FDataWvbFile_Wave_t *)fang_Ptr( ( (u32)poBank + sizeof( FDataWvbFile_Bank_t ) ) );
 		for( uIndex = 0; uIndex < poBank->uWaves; ++uIndex, ++poWave )
 		{
 			if( poWave == (FDataWvbFile_Wave_t *)fang_Ptr( oWaveHandle ) )

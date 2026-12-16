@@ -52,7 +52,7 @@ struct FVisVolume_t;
 typedef struct
 {
 	u32 	nMeshCount;
-	FMesh_t **papMeshArray;
+	FPTR32( FPTR32( FMesh_t ) ) papMeshArray;
 
 } FVisGeoHeader_t;
 
@@ -125,7 +125,7 @@ struct FVisCellTree_t
 
 	u16 nFirstNodeIndex;			// index of the first node
 	u16 nNodeCount;					// number of nodes in the tree
-	FVisCellTreeNode_t *paNodes;	// pointer to the array of nodes
+	FPTR32( FVisCellTreeNode_t ) paNodes;	// pointer to the array of nodes
 	
 	void ChangeEndian( void )
 	{
@@ -165,10 +165,10 @@ struct FVisData_t
 	f32 			fFogEndZ;					// Fog end Z
 	CFColorMotif 	FogMotif;					// Fog motif
 
-	FVisPortal_t	*paPortals;					// Pointer to an array of all portals in the world
-	FVisVolume_t	*paVolumes;					// Pointer to an array of all volumes in the world
-	FVisCell_t 		*paCells;					// Pointer to an array of all cells in the world
-	FLightInit_t	*paLights;					// Pointer to an array of all non-ambient lights in the world
+	FPTR32( FVisPortal_t ) paPortals;					// Pointer to an array of all portals in the world
+	FPTR32( FVisVolume_t ) paVolumes;					// Pointer to an array of all volumes in the world
+	FPTR32( FVisCell_t ) paCells;					// Pointer to an array of all cells in the world
+	FPTR32( FLightInit_t ) paLights;					// Pointer to an array of all non-ambient lights in the world
 	
 	void ChangeEndian( void )
 	{
@@ -329,7 +329,7 @@ struct FVisCell_t
 	u8 nPlaneCount;					// Number of planes that describe this cell
 	u8 __nPad;
 	
-	FVisPlane_t *paBoundingPlanes;	// Pointer to the array of bounding planes for this cell
+	FPTR32( FVisPlane_t ) paBoundingPlanes;	// Pointer to the array of bounding planes for this cell
 	
 	void ChangeEndian( void )
 	{
@@ -542,13 +542,13 @@ struct FVisVolume_t
 	u16 anTotalTrackerCount[FWORLD_TRACKERTYPE_COUNT];	// Total number of trackers intersecting this volume (must be set to 0 by tools)
 	FLinkRoot_t aTrackerIntersects[FWORLD_TRACKERTYPE_COUNT];	// World Intersects that indicate Trackers that currently intersect with this volume
 	
-	u16 *paPortalIndices;			// Pointer to the array of indices for portals that are visible in this volume
+	FPTR32( u16 ) paPortalIndices;			// Pointer to the array of indices for portals that are visible in this volume
 
-	CFMeshInst *pWorldGeo;			// World (static) geometry associated with this volume (The tool should store an index into the geo array which
+	FPTR32( CFMeshInst ) pWorldGeo;			// World (static) geometry associated with this volume (The tool should store an index into the geo array which
 									// will be resolved to a pointer to the actual geometry.  If there is no geo, this MUST be set to FVIS_INVALID_GEO_ID
 									// by the tool.  The engine will then set it to NULL at load time.)
 	
-	void *pUserData;				// Pointer that the app can use to store information specific to this portal (ex. AI path nodes, etc)
+	FPTR32( void ) pUserData;				// Pointer that the app can use to store information specific to this portal (ex. AI path nodes, etc)
 
 	//
 	//	Determines if point is within a cell of the volume.  If not

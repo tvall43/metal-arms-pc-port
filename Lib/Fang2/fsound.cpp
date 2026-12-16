@@ -319,7 +319,7 @@ BOOL CFSoundGroup::_BuildGroup( CFSoundGroup **ppGroup, cchar *pszSoundFile, FGa
 
 	fmem_ReleaseFrame( MemFrame );
 
-	*ppGroup = (CFSoundGroup *)( (u32)(pGroup + 1) + nEntryCount*sizeof(CFSoundInfo) );
+	*ppGroup = (CFSoundGroup *)fang_Ptr( ( (u32)(pGroup + 1) + nEntryCount*sizeof(CFSoundInfo) ) );
 
 	return TRUE;
 
@@ -378,7 +378,7 @@ CFSoundGroup *CFSoundGroup::_FindGroup( cchar *pszGroupName ) {
 
 		// Step to the next group...
 
-		pGroup = (CFSoundGroup *)( (u32)pGroup + sizeof(CFSoundGroup) + pGroup->m_nSoundInfoCount*sizeof(CFSoundInfo) );
+		pGroup = (CFSoundGroup *)fang_Ptr( ( (u32)pGroup + sizeof(CFSoundGroup) + pGroup->m_nSoundInfoCount*sizeof(CFSoundInfo) ) );
 	}
 
 	return NULL;

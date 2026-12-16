@@ -59,21 +59,21 @@ const FGameData_TableEntry_t CEDetPackDrop::m_aDetPropVocab[] =
 //		FSndFx_FxHandle_t	hSoundActivate;
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_TO_SOUND_GROUP,
-	sizeof( u32 ),
+	sizeof( CFSoundGroup * ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
 //		FSndFx_FxHandle_t	hSoundTick;
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_TO_SOUND_GROUP,
-	sizeof( u32 ),
+	sizeof( CFSoundGroup * ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
 //		FSndFx_FxHandle_t	hSoundTock;
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_TO_SOUND_GROUP,
-	sizeof( u32 ),
+	sizeof( CFSoundGroup * ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 

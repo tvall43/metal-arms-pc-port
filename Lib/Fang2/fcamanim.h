@@ -152,13 +152,13 @@ typedef struct
 	u16						nTotalKeyTimes;		// The total number of Key times stored in paKeyTimes;
 	u8						__uPad[2];
 
-	FCamAnimKeyTime_t		*paKeyTimes;		// Array of times at which particular keyframes occur
-	FCamAnimKeyTimeIdx_t	*paFKeyTimeIdx;		// Array of time indexes into paKeyTimes at which each FOV key frame occurs
-	FCamAnimKeyTimeIdx_t	*paTKeyTimeIdx;		// Array of time indexes into paKeyTimes at which each Translation key frame occurs
-	FCamAnimKeyTimeIdx_t	*paOKeyTimeIdx;		// Array of time indexes into paKeyTimes at which each Orientation key frame occurs
-	FCamAnimFKey_t			*paFKeyData;		// FOV key data array
-	FCamAnimTKey_t			*paTKeyData;		// Translation key data array
-	FCamAnimOKey_t			*paOKeyData;		// Orientation key data array
+	FPTR32( FCamAnimKeyTime_t ) paKeyTimes;		// Array of times at which particular keyframes occur
+	FPTR32( FCamAnimKeyTimeIdx_t ) paFKeyTimeIdx;		// Array of time indexes into paKeyTimes at which each FOV key frame occurs
+	FPTR32( FCamAnimKeyTimeIdx_t ) paTKeyTimeIdx;		// Array of time indexes into paKeyTimes at which each Translation key frame occurs
+	FPTR32( FCamAnimKeyTimeIdx_t ) paOKeyTimeIdx;		// Array of time indexes into paKeyTimes at which each Orientation key frame occurs
+	FPTR32( FCamAnimFKey_t ) paFKeyData;		// FOV key data array
+	FPTR32( FCamAnimTKey_t ) paTKeyData;		// Translation key data array
+	FPTR32( FCamAnimOKey_t ) paOKeyData;		// Orientation key data array
 	
 	void ChangeEndian( void )
 	{

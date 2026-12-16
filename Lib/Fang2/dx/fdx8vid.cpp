@@ -283,6 +283,9 @@ static BOOL _CheckDepthStencilFormat( UINT nD3DAdapterIndex, D3DDEVTYPE DevType,
 static D3DMULTISAMPLE_TYPE _GetMultiSampleType( const _AdapterInfo_t *pAdapterInfo, const _VidModeInfo_t *pVidModeInfo, f32 *pfUnitFSAA );
 static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *pCaps );
 static void _SwapBuffers( void );
+#if defined(__APPLE__) || defined(MA_LINUX)
+static void _CaptureFrame( void );
+#endif
 static BOOL _CreateWindow( void );
 static void _DestroyWindow( void );
 static s32  _FindWindowCallbackFunction( FDX8VidWindowCallback_t *pFcnWindowCallback );
@@ -2550,6 +2553,12 @@ static void _RestoreLostDevice( void )
 //
 static void _SwapBuffers( void ) 
 {
+#if defined(__APPLE__) || defined(MA_LINUX)
+	_CaptureFrame();
+#endif
+	FDX8_nFrameDrawCalls = 0;
+	FDX8_nFrameTriangles = 0;
+
 #if FANG_PLATFORM_WIN
 	if( FDX8_pDev->Present( NULL, NULL, NULL, NULL ) == D3DERR_DEVICELOST )
 	{
@@ -2572,6 +2581,123 @@ static void _SwapBuffers( void )
 
 	FVid_nSwapCounter++;
 }
+
+
+#if defined(__APPLE__) || defined(MA_LINUX)
+// Writes the back buffer to a picture file for tools/check_macos.sh, which cannot take a
+// screenshot on an unattended Mac. MA_CAPTURE_DIR names the folder and MA_CAPTURE_EVERY the
+// number of frames between two pictures. The log line follows the closed file, so that the
+// check never opens a picture that is still being written. Only the newest pictures stay on
+// the disk, because a run through the menus into a level writes several hundred of them.
+#define _CAPTURE_FILES_KEPT		16
+
+static void _CaptureFrame( void ) 
+{
+	static BOOL _bSetupDone = FALSE;
+	static char _szDir[768];
+	static u32 _nEvery = 0;
+	static u32 _anKeptFrames[_CAPTURE_FILES_KEPT];
+	static u32 _nCaptureCount = 0;
+	static BOOL _bFailureLogged = FALSE;
+	BOOL bWritten = FALSE;
+	char szName[64], szPath[1024], szTempPath[1024];
+	D3DSURFACE_DESC Desc;
+	D3DLOCKED_RECT Lock;
+	IDirect3DSurface8 *pBackBuffer;
+	FILE *pFile;
+	u8 *pRow, aHeader[54];
+	u32 nRowBytes, nFileBytes, nX, nFrame, nSlot;
+	s32 nY;
+
+	if( !_bSetupDone ) {
+		const char *pszDir = getenv( "MA_CAPTURE_DIR" );
+		const char *pszEvery = getenv( "MA_CAPTURE_EVERY" );
+
+		_bSetupDone = TRUE;
+		if( pszDir && pszDir[0] && strlen( pszDir ) < sizeof( _szDir ) ) {
+			strcpy( _szDir, pszDir );
+			_nEvery = ( pszEvery && atoi( pszEvery ) > 0 ) ? (u32)atoi( pszEvery ) : 60;
+		}
+	}
+	nFrame = FVid_nSwapCounter + 1;
+	if( _nEvery == 0 || ( nFrame % _nEvery ) != 0 ) {
+		return;
+	}
+
+	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer ) ) || pBackBuffer == NULL ) {
+		return;
+	}
+	Desc.Format = D3DFMT_UNKNOWN;
+	if( FAILED( pBackBuffer->GetDesc( &Desc ) ) || ( Desc.Format != D3DFMT_A8R8G8B8 && Desc.Format != D3DFMT_X8R8G8B8 ) ||
+		FAILED( pBackBuffer->LockRect( &Lock, NULL, D3DLOCK_READONLY ) ) ) {
+		pBackBuffer->Release();
+		if( !_bFailureLogged ) {
+			_bFailureLogged = TRUE;
+			DEVPRINTF( "[ma] capture: the back buffer cannot be read (format %d), no frame is written\n", (int)Desc.Format );
+		}
+		return;
+	}
+
+	snprintf( szName, sizeof( szName ), "frame-%07u.bmp", nFrame );
+	snprintf( szPath, sizeof( szPath ), "%s/%s", _szDir, szName );
+	snprintf( szTempPath, sizeof( szTempPath ), "%s/%s.tmp", _szDir, szName );
+
+	pFile = fopen( szTempPath, "wb" );
+	pRow = pFile ? (u8 *)malloc( Desc.Width * 3 + 4 ) : NULL;
+	if( pRow ) {
+		nRowBytes = ( Desc.Width * 3 + 3 ) & ~3u;
+		nFileBytes = sizeof( aHeader ) + nRowBytes * Desc.Height;
+
+		memset( aHeader, 0, sizeof( aHeader ) );
+		aHeader[0] = 'B';
+		aHeader[1] = 'M';
+		memcpy( &aHeader[2], &nFileBytes, 4 );
+		aHeader[10] = sizeof( aHeader );
+		aHeader[14] = 40;
+		memcpy( &aHeader[18], &Desc.Width, 4 );
+		memcpy( &aHeader[22], &Desc.Height, 4 );
+		aHeader[26] = 1;
+		aHeader[28] = 24;
+		bWritten = ( fwrite( aHeader, 1, sizeof( aHeader ), pFile ) == sizeof( aHeader ) );
+
+		// A picture file of this type holds the bottom row first.
+		memset( pRow, 0, Desc.Width * 3 + 4 );
+		for( nY=(s32)Desc.Height - 1; nY>=0; --nY ) {
+			const u8 *pSrc = (const u8 *)Lock.pBits + nY * Lock.Pitch;
+
+			for( nX=0; nX<Desc.Width; ++nX ) {
+				pRow[nX*3 + 0] = pSrc[nX*4 + 0];
+				pRow[nX*3 + 1] = pSrc[nX*4 + 1];
+				pRow[nX*3 + 2] = pSrc[nX*4 + 2];
+			}
+			if( fwrite( pRow, 1, nRowBytes, pFile ) != nRowBytes ) {
+				bWritten = FALSE;
+			}
+		}
+		free( pRow );
+	}
+	pBackBuffer->UnlockRect();
+	pBackBuffer->Release();
+
+	if( pFile == NULL ) {
+		return;
+	}
+	if( fclose( pFile ) != 0 || !bWritten || rename( szTempPath, szPath ) != 0 ) {
+		remove( szTempPath );
+		return;
+	}
+
+	nSlot = _nCaptureCount % _CAPTURE_FILES_KEPT;
+	if( _nCaptureCount >= _CAPTURE_FILES_KEPT ) {
+		snprintf( szTempPath, sizeof( szTempPath ), "%s/frame-%07u.bmp", _szDir, _anKeptFrames[nSlot] );
+		remove( szTempPath );
+	}
+	_anKeptFrames[nSlot] = nFrame;
+	_nCaptureCount++;
+
+	DEVPRINTF( "[ma] capture frame=%u draws=%u tris=%u file=%s\n", nFrame, FDX8_nFrameDrawCalls, FDX8_nFrameTriangles, szName );
+}
+#endif
 
 
 #if FANG_PLATFORM_XB

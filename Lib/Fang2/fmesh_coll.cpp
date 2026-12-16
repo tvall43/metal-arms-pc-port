@@ -301,7 +301,7 @@ BOOL _TestPointForContainment( CFVec3A *pCenter, f32 fTestRadius )
 		#if FANG_PLATFORM_GC
 			FkDOP_CNormal_t *pNormals = (FkDOP_CNormal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));
 		#elif FANG_PLATFORM_DX
-			FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));
+			FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)fang_Ptr( ((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4)) );
 //ARG - >>>>>
 		#elif FANG_PLATFORM_PS2
 			FkDOP_Normal_t *pNormals = (FkDOP_Normal_t *)((u32)pNode->pTriData + FMATH_BYTE_ALIGN_UP(sizeof(u16) * pNode->nTriCount * 3, 4));

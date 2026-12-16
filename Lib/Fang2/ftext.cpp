@@ -609,7 +609,7 @@ FTextError_e ftext_Install( void )
 
 	//// Create the font texture.
 	//
-	_poFontsHead->paoTexInsts[ 0 ].SetTexDef( ftex_CreateTexture( (FTexInfo_t *)_auDefaultTga, (void *)( (u32)_auDefaultTga + sizeof( FTexInfo_t ) ), NULL ) );
+	_poFontsHead->paoTexInsts[ 0 ].SetTexDef( ftex_CreateTexture( (FTexInfo_t *)_auDefaultTga, (void *)fang_Ptr( ( (u32)_auDefaultTga + sizeof( FTexInfo_t ) ) ), NULL ) );
 	if( ! _poFontsHead->paoTexInsts[ 0 ].GetTexDef() )
 	{
 		fres_ReleaseFrame( ohTempResFrame );

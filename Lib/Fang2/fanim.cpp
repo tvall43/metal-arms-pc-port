@@ -1729,7 +1729,7 @@ BOOL CFAnimCombiner::Create( const CFAnimCombinerConfig *pCombinerConfig, CFMesh
 		goto _ExitCreateWithError;
 	}
 
-	pnExecBuf = (u8 *)( (u32)m_ppnBoneMixExecBuf + m_nBoneCount*sizeof(u8 *) );
+	pnExecBuf = (u8 *)fang_Ptr( ( (u32)m_ppnBoneMixExecBuf + m_nBoneCount*sizeof(u8 *) ) );
 
 	for( i=0; i<m_nBoneCount; i++, pnExecBuf+=nExecBufBytes ) {
 		m_ppnBoneMixExecBuf[i] = pnExecBuf;

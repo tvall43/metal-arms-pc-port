@@ -1674,7 +1674,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 				_TEMPVData( m_pMesh, pCluster, pMeshIS, (u32)( pMaterial - m_pMesh->aMtl ) );
 				_TEMPMClip( "light", m_pMesh->szName, pCluster->TriList.nStartVindex, pCluster->TriList.nTriCount );
 
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -1696,7 +1696,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			FDX8MeshStrip_t *pStrip;
 			for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLESTRIP,
 					pStrip->nVtxIndexMin,
 					pStrip->nVtxIndexRange,
@@ -2075,7 +2075,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 				{
 					u32 nTEMPRunStart = pCluster->TriList.nStartVindex + pTEMPPatch->aRun[nTEMPRun][0] * 3;
 					u32 nTEMPRunTris = pTEMPPatch->aRun[nTEMPRun][1];
-					if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+					if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -2096,7 +2096,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 			else
 			{
 				_TEMPMClip( __FUNCTION__, m_pMesh->szName, pCluster->TriList.nStartVindex, pCluster->TriList.nTriCount );
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 				D3DPT_TRIANGLELIST,
 				pCluster->TriList.nVtxIndexMin,
 				pCluster->TriList.nVtxIndexRange,
@@ -2123,7 +2123,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		FDX8MeshStrip_t *pStrip;
 		for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 		{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 				D3DPT_TRIANGLESTRIP,
 				pStrip->nVtxIndexMin,
 				pStrip->nVtxIndexRange,
@@ -2365,7 +2365,7 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		if ( pCluster->TriList.nTriCount )
 		{
 				_TEMPMClip( __FUNCTION__, m_pMesh->szName, pCluster->TriList.nStartVindex, pCluster->TriList.nTriCount );
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 				D3DPT_TRIANGLELIST,
 				pCluster->TriList.nVtxIndexMin,
 				pCluster->TriList.nVtxIndexRange,
@@ -2387,7 +2387,7 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		FDX8MeshStrip_t *pStrip;
 		for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 		{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 				D3DPT_TRIANGLESTRIP,
 				pStrip->nVtxIndexMin,
 				pStrip->nVtxIndexRange,
@@ -2628,7 +2628,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			// Render the tri-list...
 			if ( pCluster->TriList.nTriCount )
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -2650,7 +2650,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			FDX8MeshStrip_t *pStrip;
 			for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLESTRIP,
 					pStrip->nVtxIndexMin,
 					pStrip->nVtxIndexRange,
@@ -3030,7 +3030,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				// Render the tri-list...
 				if ( pCluster->TriList.nTriCount )
 				{
-					if ( FAILED(FDX8_pDev->DrawIndexedPrimitive(
+					if ( FAILED(fdx8_DrawIndexedPrimitive(
 						D3DPT_TRIANGLELIST,
 						pCluster->TriList.nVtxIndexMin,
 						pCluster->TriList.nVtxIndexRange,
@@ -3052,7 +3052,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				FDX8MeshStrip_t *pStrip;
 				for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 				{
-					if ( FAILED(FDX8_pDev->DrawIndexedPrimitive(
+					if ( FAILED(fdx8_DrawIndexedPrimitive(
 						D3DPT_TRIANGLESTRIP,
 						pStrip->nVtxIndexMin,
 						pStrip->nVtxIndexRange,
@@ -3296,7 +3296,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 			// Render the tri-list...
 			if ( pCluster->TriList.nTriCount )
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -3319,7 +3319,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 			FDX8MeshStrip_t *pStrip;
 			for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx8_DrawIndexedPrimitive(
 					D3DPT_TRIANGLESTRIP,
 					pStrip->nVtxIndexMin,
 					pStrip->nVtxIndexRange,

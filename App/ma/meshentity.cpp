@@ -398,7 +398,8 @@ BOOL CMeshEntityBuilder::PostInterpretFixup( void ) {
 		// No meshes were specified in user props. Get from shape...
 
 		m_nMeshCount = 1;
-		m_ppszMeshNames = &pShapeMesh->m_pszMeshName;
+		m_pszShapeMeshName = pShapeMesh->m_pszMeshName;
+		m_ppszMeshNames = &m_pszShapeMeshName;
 	} else {
 		// One or more mesh names were specified...
 

@@ -38,13 +38,13 @@ struct _FLink_s;
 typedef struct _FLink_s FLink_t;
 
 struct _FLink_s {
-	FLink_t *pPrevLink;			// Points to previous link
-	FLink_t *pNextLink;			// Points to next link
+	FPTR32( FLink_t ) pPrevLink;			// Points to previous link
+	FPTR32( FLink_t ) pNextLink;			// Points to next link
 };
 
 typedef struct FLinkRoot_s{
-	FLink_t *pHeadLink;			// Points to the head link
-	FLink_t *pTailLink;			// Points to the tail link
+	FPTR32( FLink_t ) pHeadLink;			// Points to the head link
+	FPTR32( FLink_t ) pTailLink;			// Points to the tail link
 	s32 nStructOffset;			// Bytes to start of the structure that encapsulates the FLink_t field
 	u32 nCount;					// Number of items in list
 } FLinkRoot_t;

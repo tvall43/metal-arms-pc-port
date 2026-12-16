@@ -370,7 +370,8 @@ public:
 														//   and logic that provide blending.
 
 	CFColorRGB m_ColorTint;								// The tint that will be applied to the mesh immediately after creation
-	cchar **m_papszLightMapNames;						// array of lightmap names from shape mesh
+	FPTR32( cchar ) *m_papszLightMapNames;				// array of lightmap names from shape mesh
+	cchar *m_pszShapeMeshName;							// The mesh name of the shape, which m_ppszMeshNames points to when the user props name no mesh
 	u16 *m_panLightMapMotifs;							// Pointer to the array of lightmap motifs from the shape mesh
 	ColorStream_t *m_paColorStreams;					// Color streams from shape mesh
 	u8 m_nColorStreamCount;								// Count of m_paColorStreams

@@ -336,7 +336,7 @@ typedef struct {
 
 	// the following values do not animate over the different intensities
 	char szTextureName[FDATA_TEXNAME_LEN+1];
-	FTexDef_t *pTexDef;		// the loaded texture
+	FPTR32( FTexDef_t ) pTexDef;		// the loaded texture
 	FParticleAnimFunc_t AnimAlphaInfo;
 	FParticleAnimFunc_t AnimScaleInfo;
 	FParticleAnimFunc_t AnimColorInfo;

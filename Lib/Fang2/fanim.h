@@ -253,18 +253,18 @@ public:
 	
 	typedef struct 
 	{
-		char *pszName;					// ASCIIZ name of this bone
+		FPTR32( char ) pszName;					// ASCIIZ name of this bone
 		
 		u16		nSKeyCount;			// Number of scale key frames for this bone (the last frame always equals the first)
 		u16		nTKeyCount;			// Number of translation key frames for this bone (the last frame always equals the first)
 		u16		nOKeyCount;			// Number of orientation key frames for this bone (the last frame always equals the first)
 		u8		__nPad[2];
-		void	*paSKeyUnitTime;	// Array of the unit time at which each Scale key frame occurs
-		void	*paTKeyUnitTime;	// Array of the unit time at which each Translation key frame occurs
-		void	*paOKeyUnitTime;	// Array of the unit time at which each Orientation key frame occurs
-		void	*paSKeyData;		// Scale key data array
-		void	*paTKeyData;		// Translation key data array
-		void	*paOKeyData;		// Orientation key data array
+		FPTR32( void ) paSKeyUnitTime;	// Array of the unit time at which each Scale key frame occurs
+		FPTR32( void ) paTKeyUnitTime;	// Array of the unit time at which each Translation key frame occurs
+		FPTR32( void ) paOKeyUnitTime;	// Array of the unit time at which each Orientation key frame occurs
+		FPTR32( void ) paSKeyData;		// Scale key data array
+		FPTR32( void ) paTKeyData;		// Translation key data array
+		FPTR32( void ) paOKeyData;		// Orientation key data array
 		
 		FINLINE void SetUnitKeySlider( CFAnimInstState *pState, f32 fTotalSecs, f32 fAnimSecs, f32 fDeltaSecs );
 		
@@ -301,7 +301,7 @@ struct FAnim_t
 	u16 nBoneCount;							// Number of bones in this animation
 	f32 fTotalSeconds;						// Total time for this animation in seconds
 	f32 fOOTotalSeconds;					// 1.0f / fTotalSeconds
-	FAnimBone_t *pBoneArray;				// Pointer to the array of bones
+	FPTR32( FAnimBone_t ) pBoneArray;				// Pointer to the array of bones
 	void ChangeEndian( void )
 	{
 		nFlags = fang_ConvertEndian( nFlags );

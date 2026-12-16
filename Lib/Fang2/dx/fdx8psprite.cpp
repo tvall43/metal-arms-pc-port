@@ -429,7 +429,7 @@ FViewportPlanesMask_t CFPSpriteGroup::Render( BOOL bPerformFrustumTest, FViewpor
 		fang_MemCopy( pDstVtxBuf, pSrcVtxBuf, nDrawVtxCount*sizeof(FPSprite_t) );
 		fdx8vb_Unlock( pVB );
 
-		FDX8_pDev->DrawPrimitive( D3DPT_POINTLIST, _nCurrentHWVBVtxIndex, nDrawVtxCount );
+		fdx8_DrawPrimitive( D3DPT_POINTLIST, _nCurrentHWVBVtxIndex, nDrawVtxCount );
 		
 		// Adjust pointers...
 		nVtxCount -= nDrawVtxCount;
@@ -664,7 +664,7 @@ FViewportPlanesMask_t CFPSpriteGroup::_RenderEmulatedGroup( BOOL bPerformFrustum
 
 		// Draw the point sprites...
 		if( nDrawQuadCount > 0 ) {
-			FDX8_pDev->DrawPrimitive( D3DPT_TRIANGLELIST, _nCurrentEmulationVBVtxIndex, nDrawQuadCount<<1 );
+			fdx8_DrawPrimitive( D3DPT_TRIANGLELIST, _nCurrentEmulationVBVtxIndex, nDrawQuadCount<<1 );
 		}
 
 		// Adjust pointers...

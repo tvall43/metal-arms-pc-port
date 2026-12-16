@@ -165,22 +165,22 @@ struct FDX8VB_t
 	u16 nBytesPerVertex;			// Number of bytes per vertex
 
 	u16 nLMTCCount;					// Number of f32,f32 (S,T) texture coordinate pairs used for lightmaps, per vertex
-	void *pLMUVStream;				// Pointer to the stream of lightmap UV's
-	void *pBasisStream;				// Pointer to the stream of basis vectors.
+	FPTR32( void ) pLMUVStream;				// Pointer to the stream of lightmap UV's
+	FPTR32( void ) pBasisStream;				// Pointer to the stream of basis vectors.
 
 	s8 nInfoIndex;					// Index into FDX8VB_InfoTable[] of the entry that describes this VB format (-1=shader)
 	BOOL8 bDynamic;					// TRUE=this VB is dynamic
 	BOOL8 bSoftwareVP;				// TRUE=software vertex processing
 
 	BOOL8 bLocked;					// TRUE=this VB is locked
-	void *pLockBuf;					// Set when Lock() is called to the memory address that can be filled with data
+	FPTR32( void ) pLockBuf;					// Set when Lock() is called to the memory address that can be filled with data
 
 	u32 nLockOffset;				// Used to restore lock state if we lose the device
 	u32 nLockBytes;					// Used to restore lock state if we lose the device
 
 	DWORD hVertexShader;			// Handle to the vertex shader this VB is currently attached to (or FVF code if nInfoIndex is not -1)
 
-	IDirect3DVertexBuffer8 *pDXVB;	// Pointer to the actual DX vertex buffers
+	FPTR32( IDirect3DVertexBuffer8 ) pDXVB;	// Pointer to the actual DX vertex buffers
 };
 
 

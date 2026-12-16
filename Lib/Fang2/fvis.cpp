@@ -647,7 +647,8 @@ BOOL fvis_ResolveLoadedVolumeMeshes( FVisGeoHeader_t *pGeoHeader )
 			continue;
 		}
 		
-		if ( pVolume->pWorldGeo == FVIS_INVALID_GEO_ID )
+		// The stored 32 bits are compared, because the marker is not an address (see FPTR32).
+		if ( (u32)pVolume->pWorldGeo == 0xffffffff )
 		{
 			pVolume->pWorldGeo = NULL;
 		}

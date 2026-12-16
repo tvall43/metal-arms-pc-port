@@ -1176,7 +1176,7 @@ BOOL fdx8draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawSten
 			{
 				UINT nQuads = (UINT)(nVtxCount * 0.5f);
 				BOOL bDiag = _DiagBeforeDraw( nPrimType, nStartIndex, nQuads, nVtxCount );
-				HRESULT hresDP = FDX8_pDev->DrawPrimitive( D3DPT_TRIANGLELIST, nStartIndex, nQuads );
+				HRESULT hresDP = fdx8_DrawPrimitive( D3DPT_TRIANGLELIST, nStartIndex, nQuads );
 				if( bDiag ) {
 					DEVPRINTF( "[ma] DrawPrimitive(QUADLIST->TRILIST, %u) returned 0x%08X\r\n", nQuads, hresDP );
 				}
@@ -1203,7 +1203,7 @@ BOOL fdx8draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawSten
 			nPrimCount = 1 + (nVtxCount - _aPrimVtxCountInfo[nPrimType].nStart)/_aPrimVtxCountInfo[nPrimType].nRepeat;
 			{
 				BOOL bDiag = _DiagBeforeDraw( nPrimType, nStartIndex, nPrimCount, nVtxCount );
-				HRESULT hresDP = FDX8_pDev->DrawPrimitive( __anPrimType[nPrimType], nStartIndex, nPrimCount );
+				HRESULT hresDP = fdx8_DrawPrimitive( __anPrimType[nPrimType], nStartIndex, nPrimCount );
 				if( bDiag ) {
 					DEVPRINTF( "[ma] DrawPrimitive(type=%d start=%u prims=%u) returned 0x%08X\r\n",
 								(int)__anPrimType[nPrimType], nStartIndex, nPrimCount, hresDP );
@@ -1297,7 +1297,7 @@ BOOL fdx8draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawSten
 			fdx8vb_Unlock( pVB );
 
 			// Compute the number of primitives from the number of vertices, and draw...
-			FDX8_pDev->DrawPrimitive( D3DPT_TRIANGLELIST, nStartIndex, (UINT)(nIndexCount * 0.5f) );
+			fdx8_DrawPrimitive( D3DPT_TRIANGLELIST, nStartIndex, (UINT)(nIndexCount * 0.5f) );
 		}
 		else
 		{
@@ -1316,7 +1316,7 @@ BOOL fdx8draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawSten
 
 			// Compute the number of primitives from the number of vertices, and draw...
 			nPrimCount = 1 + (nIndexCount - _aPrimVtxCountInfo[nPrimType].nStart)/_aPrimVtxCountInfo[nPrimType].nRepeat;
-			FDX8_pDev->DrawPrimitive( __anPrimType[nPrimType], nStartIndex, nPrimCount );
+			fdx8_DrawPrimitive( __anPrimType[nPrimType], nStartIndex, nPrimCount );
 		}
 	}
 #endif

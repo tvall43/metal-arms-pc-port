@@ -56,6 +56,11 @@ typedef enum {
 		FGAMEDATA_FLAGS_STRING_TO_MOTIF_BASE		= 0x00400000,	// stores the base motif index corresponding to the given motif name
 		FGAMEDATA_FLAGS_STRING_TO_DECAL_DEF			= 0x00800000,	// stores a handle to the decal whose name is in the data field
 
+		// For entries of every data type: the member that this entry fills starts at pointer alignment.
+		// A 64-bit build needs it where the compiler pads and the entry is not a pointer: on the first
+		// member of a nested structure that holds a pointer, and on the member that follows such a structure.
+		FGAMEDATA_FLAGS_MEMBER_AT_POINTER_ALIGNMENT	= 0x80000000,
+
 
 		/////////////////
 		// FLOAT DEFINES:

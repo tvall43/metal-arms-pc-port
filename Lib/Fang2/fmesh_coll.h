@@ -209,8 +209,8 @@ struct FkDOP_Node_t
 	// WARNING:  FkDOP_Node_t is embedded in data exported by PASM
 	////////////////////////////////////////////////////////////////////////////
 
-	FkDOP_TriPacket_t *paPackets;	// paPackets points to the array of tri-packets in this leaf
-	void *pTriData;					// If paPackets is non-NULL, pTriData points to the beginning of verts and normals
+	FPTR32( FkDOP_TriPacket_t ) paPackets;	// paPackets points to the array of tri-packets in this leaf
+	FPTR32( void ) pTriData;					// If paPackets is non-NULL, pTriData points to the beginning of verts and normals
 
 	u16	nCollMask;
 	u16	nStartkDOPInterval; // Start index for the kDOP intervals. The number of intervals is always KDOP_SIDES_COUNT / 2;
@@ -286,20 +286,20 @@ struct FkDOP_Tree_t
 	u8				nFracBits;			// Number of bits in the fractional component, if compressed.  This applies to kDOP verts as well as collision geo verts
 	u8				nTreekDOPType;		// Type of kDOP for the kDOP tree (using the enum in fKDOP.h)
 	u16				nTreeNodeCount;		// Number of kDOP nodes in this tree
-	FkDOP_Node_t	*pakDOPNodes;		// Array of kDOP nodes in the tree
+	FPTR32( FkDOP_Node_t ) pakDOPNodes;		// Array of kDOP nodes in the tree
 	
 	u8				__PAD[2];
 	
 	u8				nRootkDOPType;			// Type of kDOP for the root kDOP (using the enum in fKDOP.h) 
 	u8				nRootkDOPVertCount;		// Number of uncompressed kDOP verts in the root node
-	CFVec3			*paRootkDOPVerts;		// Uncompressed kDOP verts for the root node
+	FPTR32( CFVec3 ) paRootkDOPVerts;		// Uncompressed kDOP verts for the root node
 	CFSphere		spRootkDOPBounding;		// Sphere that bounds the RootkDOP, in model-space (Note that this bounds the kDOP verts, 
 												//		so it is a little larger than necessary to bound the mesh verts).  Use segment BS for a tighter one.
 
 	FMesh_Coll_Capsule_t	BoundingCapsule;
 	
 	// Count always = (KDOP_SIDES_COUNT / 2) * nTreeNodeCount:
-	FkDOP_Interval_t	*paIntervals;	// Initial kDOP intervals along the axes.  This may be overridden by the mesh instance if the mesh is not static.
+	FPTR32( FkDOP_Interval_t ) paIntervals;	// Initial kDOP intervals along the axes.  This may be overridden by the mesh instance if the mesh is not static.
 	
 	void ChangeEndian( void )
 	{
