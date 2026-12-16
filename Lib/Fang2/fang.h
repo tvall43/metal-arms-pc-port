@@ -336,7 +336,15 @@
 // 4 GB and 8 GB (see compat/macos/ma_window.cpp), so a pointer is 0x100000000 plus its low
 // 32 bits, and the value 0 stays the null pointer.
 #if defined(__LP64__)
-	#define FANG_PTR_WINDOW_BASE	0x100000000ull
+	// macOS arm64 loads the program above 4 GB, so the window is [4 GB, 8 GB) there.
+	// Linux links the program at its low non-PIE base and the heap is reserved at
+	// 1 GB (see compat/posix/ma_window.cpp), so a 32-bit value is the address
+	// itself and the window is [0, 4 GB).
+	#if defined(MA_LINUX)
+		#define FANG_PTR_WINDOW_BASE	0ull
+	#else
+		#define FANG_PTR_WINDOW_BASE	0x100000000ull
+	#endif
 	static inline void *fang_Ptr( u32 nLowBits ) { return nLowBits ? (void *)( FANG_PTR_WINDOW_BASE | nLowBits ) : (void *)0; }
 #else
 	#define fang_Ptr( nValue )		( (void *)(nValue) )
@@ -354,9 +362,15 @@
 
 	static inline u32 fang_Ptr32Pack( const void *pTarget ) {
 		unsigned long long nAddress = (unsigned long long)pTarget;
+#if defined(MA_LINUX)
+		if( !nAddress || ( ( nAddress >> 32 ) == 0 && (u32)nAddress < FANG_PTR32_OUTSIDE ) ) {
+			return (u32)nAddress;
+		}
+#else
 		if( !nAddress || ( ( nAddress >> 32 ) == 1 && (u32)nAddress < FANG_PTR32_OUTSIDE ) ) {
 			return (u32)nAddress;
 		}
+#endif
 		return ma_window_OutsideHandle( pTarget );
 	}
 	static inline void *fang_Ptr32Unpack( u32 nValue ) {

@@ -26,6 +26,16 @@
 #include <unistd.h>
 #include <new>
 
+#if defined(MA_LINUX)
+// The Linux program links at its low non-PIE base, so the window is [0, 4 GB) and a
+// 32-bit value is the address itself. The heap is reserved at 1 GB: above the program
+// image and its bss, below the mmap area of the shared libraries.
+#define _WINDOW_BASE		0ull
+#define _WINDOW_END			0x100000000ull
+#define _SCAN_FIRST			0x40000000ull
+#define _SCAN_END			0xC0000000ull
+#define _SCAN_STEP			0x001000000ull
+#else
 #define _WINDOW_BASE		0x100000000ull
 #define _WINDOW_END			0x200000000ull
 
@@ -34,6 +44,7 @@
 #define _SCAN_FIRST			0x110000000ull
 #define _SCAN_END			0x180000000ull
 #define _SCAN_STEP			0x001000000ull
+#endif
 
 #define _STACK_BYTES		( 32u * 1024u * 1024u )
 

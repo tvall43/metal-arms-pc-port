@@ -10,10 +10,17 @@ project(ma C CXX)
 #   cmake --build ../build -j8
 # ---------------------------------------------------------------------------
 
-# The game is /MACHINE:I386 and assumes 32-bit long, 4-byte pointers and
-# PowerPC-flavoured alignment. A 64-bit target would introduce silent type bugs,
-# so refuse it outright rather than let it look like it works.
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+# The Windows game is /MACHINE:I386 and assumes 32-bit long and 4-byte pointers.
+# A 64-bit Windows target would introduce silent type bugs, so refuse it there
+# outright rather than let it look like it works. The Linux build is the fork's
+# macOS architecture: 64-bit code with every 32-bit-pointer assumption made
+# explicit (FPTR32/fang_Ptr in fang.h), so it is the one allowed exception.
+if(UNIX AND NOT APPLE)
+  if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|aarch64|arm64)$")
+    message(FATAL_ERROR "The Linux build of ma supports x86_64 and arm64; got ${CMAKE_SYSTEM_PROCESSOR}.")
+  endif()
+  set(MA_LINUX ON)
+elseif(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR
     "ma must be built 32-bit (i686-w64-mingw32); got ${CMAKE_SIZEOF_VOID_P}-byte pointers. "
     "Configure with -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw-i686.cmake")
@@ -25,6 +32,11 @@ endif()
 # which is an ABI hazard since those macros change struct layout. Keep one
 # setting across every target here; default off matches retail semantics.
 option(MA_WINGC "GameCube alignment, no SSE (must match across all targets)" OFF)
+if(MA_LINUX)
+  # The same configuration as the Windows and macOS builds: GameCube alignment,
+  # no SSE vector paths (arm64 has no SSE; x86_64 keeps one layout everywhere).
+  set(MA_WINGC ON CACHE BOOL "GameCube alignment, no SSE (must match across all targets)" FORCE)
+endif()
 
 # Bink video backend.  "internal" (the shipping default since R149) compiles
 # the portable decoder in Lib/Bink/internal into ma_win and removes the
@@ -72,6 +84,18 @@ add_compile_options(
   -Wno-int-to-pointer-cast
   -Wno-long-long
 )
+if(MA_LINUX)
+  add_compile_options(
+    -fms-extensions                   # __declspec, __int64 and pointer-to-u32 casts
+    -fshort-wchar                     # wchar_t is 16 bits wide in the game data
+    -fwrapv
+    -ffp-contract=off                 # no fused multiply-add: keep the x86 float results
+    -fno-delete-null-pointer-checks
+    -fno-omit-frame-pointer           # the crash logger walks RIP/RBP chains
+    # ma_window_Alloc() owns every allocation that a 32-bit value can point at.
+    "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/compat/posix/ma_window.h"
+  )
+endif()
 
 # Link the MinGW runtime statically. Otherwise ma_win.exe imports
 # libgcc_s_dw2-1.dll and libstdc++-6.dll, which then have to be shipped next to
@@ -90,9 +114,11 @@ include(cmake/sources_ma_win.cmake)
 
 # Definitions shared by every target. Kept uniform so the game and the engine
 # library cannot disagree about struct layout.
+if(MA_LINUX)
+  add_compile_definitions(MA_LINUX)
+endif()
 add_compile_definitions(
   WIN32
-  _WINDOWS
   _FANGDEF_PLATFORM_WIN
   $<$<CONFIG:Debug>:_DEBUG>
   $<$<CONFIG:Release>:NDEBUG>
@@ -126,32 +152,57 @@ target_compile_options(smallamx PRIVATE -include stdint.h)
 # generated from the .vcproj by cmake/gen_sources.py and must stay in sync.
 # compat/d3dx8_compat.cpp supplies the D3DX8 entry points mingw does not have
 # (D3DXLoadSurfaceFromMemory, D3DXCreateCubeTexture).
+if(MA_LINUX)
+  list(REMOVE_ITEM FANG2WIN_SOURCES
+    Lib/Fang2/dx/fdx8padio.cpp        # DirectInput/XInput; fmacpadio replaces it
+  )
+endif()
 add_library(fang2win STATIC ${FANG2WIN_SOURCES}
   compat/mfc.cpp
   compat/d3dx8_compat.cpp
   Lib/Fang2/pc_mods.cpp
 )
+if(MA_LINUX)
+  target_sources(fang2win PRIVATE
+    Lib/Fang2/posix/fmacpadio.cpp
+    compat/posix/win32_shim.cpp
+    compat/posix/user32_sdl.cpp
+    compat/posix/wide_shim.cpp
+    compat/posix/dsound_sdl.cpp
+  )
+  set(MA_DXVK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/build/deps/dxvk-install" CACHE PATH
+    "Install folder of DXVK native (tools/linux_dxvk.sh)")
+  find_library(MA_DXVK_D3D8 dxvk_d3d8 PATHS "${MA_DXVK_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+  find_package(SDL3 REQUIRED CONFIG)
+  # compat/posix comes first: its windows.h adds to the DXVK one with #include_next.
+  target_include_directories(fang2win PUBLIC compat/posix "${MA_DXVK_ROOT}/include/dxvk")
+  target_link_libraries(fang2win PUBLIC smallamx SDL3::SDL3 "${MA_DXVK_D3D8}")
+endif()
 target_include_directories(fang2win PUBLIC
   Lib/Fang2
   Lib/Fang2/dx
   Lib/SmallAMX
   Lib/Bink
   compat
-  third_party/SDL3/include
 )
+if(NOT MA_LINUX)
+  target_include_directories(fang2win PUBLIC third_party/SDL3/include)
+endif()
 target_include_directories(fang2win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(fang2win PUBLIC
-  smallamx
-  d3d8                # renderer device
-  dinput8             # pad
-  dsound              # sound
-  winmm               # timers
-  dxguid
-  uuid
-  gdi32
-  ole32
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/lib/libSDL3.dll.a
-)
+if(NOT MA_LINUX)
+  target_link_libraries(fang2win PUBLIC
+    smallamx
+    d3d8                # renderer device
+    dinput8             # pad
+    dsound              # sound
+    winmm               # timers
+    dxguid
+    uuid
+    gdi32
+    ole32
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/lib/libSDL3.dll.a
+  )
+endif()
 
 # ---------------------------------------------------------------------------
 # In-tree Bink backend (optional).
@@ -179,7 +230,11 @@ if(MA_BINK_BACKEND STREQUAL "internal")
   # mathematical range.  Signed wrap keeps that defined; retail files are
   # unaffected and validation against FFmpeg is unchanged.
   target_compile_options(bink_internal PRIVATE -fwrapv)
-  target_link_libraries(bink_internal PUBLIC d3d8 dsound)
+  if(NOT MA_LINUX)
+    target_link_libraries(bink_internal PUBLIC d3d8 dsound)
+  else()
+    target_link_libraries(bink_internal PUBLIC fang2win)
+  endif()
   target_compile_definitions(fang2win PUBLIC __RADINEXE__)
 endif()
 
@@ -190,12 +245,35 @@ endif()
 # got its entry point from MFC (CMa_winApp in App/ma/win/ma_win.cpp, excluded
 # below as it needs real MFC). main_win.cpp supplies a plain WinMain that runs
 # the same fang_Init/Fang_ConfigDefs/fang_Startup/gameloop_Start sequence.
-add_executable(ma_win
-  ${MA_WIN_SOURCES}
-  App/ma/win/main_win.cpp
-  App/ma/win/xiso_extract.cpp
-)
-target_include_directories(ma_win PRIVATE
+if(MA_LINUX)
+  # "metalarms" runs main_win.cpp without the launch dialog and the disc
+  # extraction. compat/posix/ma_window.cpp is part of the executable because it
+  # replaces operator new and delete for the program (the shims, SDL3 and DXVK
+  # keep the system ones).
+  set(MA_EXE metalarms)
+  add_executable(metalarms
+    ${MA_WIN_SOURCES}
+    App/ma/win/main_win.cpp
+    compat/posix/ma_window.cpp
+  )
+  # The program links at its low non-PIE base, so every 32-bit value of the
+  # game can address the image; the heap is reserved at 1 GB (ma_window.cpp).
+  # The static C++ runtime keeps the replaced operators inside the program.
+  target_link_options(metalarms PRIVATE
+    -no-pie -static-libstdc++ -static-libgcc
+  )
+  set_target_properties(metalarms PROPERTIES
+    BUILD_RPATH "${MA_DXVK_ROOT}/lib"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+else()
+  set(MA_EXE ma_win)
+  add_executable(ma_win
+    ${MA_WIN_SOURCES}
+    App/ma/win/main_win.cpp
+    App/ma/win/xiso_extract.cpp
+  )
+endif()
+target_include_directories(${MA_EXE} PRIVATE
   App/ma
   App/ma/win
   App/ma/Ai
@@ -207,19 +285,19 @@ target_include_directories(ma_win PRIVATE
 )
 # Keep SDL3.dll beside the locally built exe so Wine/native test runs have the
 # same runtime the release package ships.
-add_custom_command(TARGET ma_win POST_BUILD
+add_custom_command(TARGET ${MA_EXE} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
           ${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/bin/SDL3.dll
-          $<TARGET_FILE_DIR:ma_win>
+          $<TARGET_FILE_DIR:${MA_EXE}>
 )
 if(MA_BINK_BACKEND STREQUAL "internal")
-  target_compile_definitions(ma_win PRIVATE __RADINEXE__)
-  target_link_libraries(ma_win PRIVATE
+  target_compile_definitions(${MA_EXE} PRIVATE __RADINEXE__)
+  target_link_libraries(${MA_EXE} PRIVATE
     fang2win
     bink_internal
   )
 else()
-  target_link_libraries(ma_win PRIVATE
+  target_link_libraries(${MA_EXE} PRIVATE
     fang2win
     ${CMAKE_CURRENT_SOURCE_DIR}/Lib/Bink/binkw32.lib   # Bink video (App/ma/win/binkw32.dll)
   )

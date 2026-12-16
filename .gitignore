@@ -4,3 +4,4 @@ vssver.scc
 *.pdb
 *.ilk
 *.swp
+build/
