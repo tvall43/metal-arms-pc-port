@@ -2479,11 +2479,16 @@ static void _RestoreLostDevice( void )
 	{
 		faudio_Work();
 
+#if defined(__APPLE__) || defined(MA_LINUX)
+		// The SDL window events of the compat layer are pumped from here.
+		ma_user32_PumpEvents();
+#else
 		MSG Msg;
 		while( PeekMessage( &Msg, _hWnd, 0, 0, PM_REMOVE ) )
 		{
 			DispatchMessage( &Msg );
 		}
+#endif
 
 		if( !_bUserClickedClose && GetTickCount() - nWaitStart > _LOST_DISPLAY_MSECS )
 		{

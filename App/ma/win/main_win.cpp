@@ -160,12 +160,23 @@ static void _LogFileBuildPath( char *pszOut, int nOutLen )
 {
 	if( !pszOut || nOutLen <= 0 ) return;
 	pszOut[0] = '\0';
+	// MA_LOG names the log file, and the non-Windows builds keep forward slashes.
+	{
+		const char *pszEnv = getenv( "MA_LOG" );
+		if( pszEnv && pszEnv[0] ) {
+			strncpy( pszOut, pszEnv, (size_t)nOutLen - 1 );
+			pszOut[nOutLen - 1] = '\0';
+			return;
+		}
+	}
 	char szExe[MAX_PATH] = "";
 	DWORD nLen = GetModuleFileName( NULL, szExe, MAX_PATH );
 	if ( nLen == 0 || nLen >= MAX_PATH || nLen + 1 > (DWORD)nOutLen ) return;
 
 	memcpy( pszOut, szExe, nLen + 1 );
 	char *pSlash = strrchr( pszOut, '\\' );
+	char *pFwd = strrchr( pszOut, '/' );
+	if ( pFwd && ( !pSlash || pFwd > pSlash ) ) pSlash = pFwd;
 	if ( pSlash ) { *(pSlash+1) = '\0'; } else { pszOut[0] = '\0'; }
 	const size_t nUsed = strlen( pszOut );
 	if( nUsed + 1 < (size_t)nOutLen ) {
@@ -297,10 +308,17 @@ static void _CrashSignal( int nSignal, siginfo_t *pInfo, void *pContext )
 		write( fileno( _pLogFile ), szLine, (size_t)nLen );
 	}
 
-	// backtrace() stops where the game stack starts, because that stack is a
-	// heap block inside the 4 GB window and not the stack the system knows.
-	// The frame records are followed by hand instead.
+	// The DWARF unwinder follows frames on the heap stack on x86_64; the frame
+	// records are followed by hand as well, because the window stack is a heap
+	// block inside the 4 GB window and not the stack the system knows.
+	nFrames = backtrace( apFrames, 64 );
+	write( STDOUT_FILENO, "[ma] backtrace:\n", 16 );
+	backtrace_symbols_fd( apFrames, nFrames, STDOUT_FILENO );
+	if( _pLogFile ) {
+		backtrace_symbols_fd( apFrames, nFrames, fileno( _pLogFile ) );
+	}
 	if( pFrame && ma_window_Contains( pFrame ) ) {
+		nFrames = 0;
 		apFrames[nFrames++] = (void *)nPC;
 		while( nFrames < 64 && !( (unsigned long long)pFrame & 7 ) && ma_window_Contains( pFrame ) && pFrame[1] ) {
 			unsigned long long *pCaller = (unsigned long long *)pFrame[0];
@@ -311,12 +329,11 @@ static void _CrashSignal( int nSignal, siginfo_t *pInfo, void *pContext )
 			}
 			pFrame = pCaller;
 		}
-	} else {
-		nFrames = backtrace( apFrames, 64 );
-	}
-	backtrace_symbols_fd( apFrames, nFrames, STDOUT_FILENO );
-	if( _pLogFile ) {
-		backtrace_symbols_fd( apFrames, nFrames, fileno( _pLogFile ) );
+		write( STDOUT_FILENO, "[ma] frame walk:\n", 17 );
+		backtrace_symbols_fd( apFrames, nFrames, STDOUT_FILENO );
+		if( _pLogFile ) {
+			backtrace_symbols_fd( apFrames, nFrames, fileno( _pLogFile ) );
+		}
 	}
 
 	signal( nSignal, SIG_DFL );
@@ -831,6 +848,10 @@ static void _SaveConfig( void )
 // The launch dialog is built from Win32 controls. The non-Windows builds have
 // no dialog and start the game at once, so they leave out everything from here
 // to the end of _ShowStartupDialog.
+// The instance handle of the launch dialog. The non-Windows builds have no
+// dialog, but WinMain and the window creation still pass it.
+static HINSTANCE _hInstance = NULL;
+
 #if !defined(__APPLE__) && !defined(MA_LINUX)
 
 // ---------------------------------------------------------------------------
@@ -909,7 +930,6 @@ static void _AddDialogMode( u32 nWidth, u32 nHeight )
 // Dialog
 // ---------------------------------------------------------------------------
 
-static HINSTANCE _hInstance = NULL;
 
 static void _AddLabel( HWND hwndParent, int nX, int nY, int nW, int nH, const char *pszText )
 {
@@ -1523,20 +1543,22 @@ public:
 	_WinTimerResolutionGuard()
 		: m_bRaised( FALSE )
 	{
-	#if !defined(__APPLE__) && !defined(MA_LINUX)
+#if !defined(__APPLE__) && !defined(MA_LINUX)
 		MMRESULT nResult = timeBeginPeriod( 1 );
 		m_bRaised = ( TIMERR_NOERROR == nResult );
 		_Trace( "[ma] timer res   : %s (timeBeginPeriod(1)=%u)\n",
 				m_bRaised ? "1ms requested" : "not raised", (u32)nResult );
+#endif
 	}
 
 	~_WinTimerResolutionGuard()
 	{
+#if !defined(__APPLE__) && !defined(MA_LINUX)
 		if( m_bRaised )
 		{
 			timeEndPeriod( 1 );
-	#endif
 		}
+#endif
 	}
 
 private:

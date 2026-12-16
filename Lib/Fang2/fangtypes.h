@@ -265,6 +265,15 @@
 	#define FANG_VA_END		va_end
 	#define FANG_VA_ARG		va_arg
 //ARG - <<<<<
+#elif defined(__APPLE__) || defined(MA_LINUX)
+	// The macros of the last branch read the arguments from the x86 stack layout,
+	// which arm64 does not have, and the 64-bit ABI of either platform stores the
+	// argument registers in a va_list structure.
+	#include <stdarg.h>
+	typedef va_list FANG_VA_LIST;
+	#define FANG_VA_START	va_start
+	#define FANG_VA_END		va_end
+	#define FANG_VA_ARG		va_arg
 #else
 	typedef char *FANG_VA_LIST;
 	#define FANG_INTSIZEOF(n) ( (sizeof(n) + sizeof(s32) - 1) & ~(sizeof(s32) - 1) )

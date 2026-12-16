@@ -115,7 +115,7 @@ include(cmake/sources_ma_win.cmake)
 # Definitions shared by every target. Kept uniform so the game and the engine
 # library cannot disagree about struct layout.
 if(MA_LINUX)
-  add_compile_definitions(MA_LINUX)
+  add_compile_definitions(MA_LINUX _GNU_SOURCE)
 endif()
 add_compile_definitions(
   WIN32
@@ -172,7 +172,9 @@ if(MA_LINUX)
   )
   set(MA_DXVK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/build/deps/dxvk-install" CACHE PATH
     "Install folder of DXVK native (tools/linux_dxvk.sh)")
-  find_library(MA_DXVK_D3D8 dxvk_d3d8 PATHS "${MA_DXVK_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+  find_library(MA_DXVK_D3D8 dxvk_d3d8
+    PATHS "${MA_DXVK_ROOT}/lib" "${MA_DXVK_ROOT}/lib/x86_64-linux-gnu" "${MA_DXVK_ROOT}/lib/aarch64-linux-gnu"
+    NO_DEFAULT_PATH REQUIRED)
   find_package(SDL3 REQUIRED CONFIG)
   # compat/posix comes first: its windows.h adds to the DXVK one with #include_next.
   target_include_directories(fang2win PUBLIC compat/posix "${MA_DXVK_ROOT}/include/dxvk")

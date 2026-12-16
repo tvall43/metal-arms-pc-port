@@ -4,7 +4,7 @@
 // only the methods that are implemented, so their layout is not the layout of the Windows ones.
 #pragma once
 
-#include "windows.h"
+#include <windows.h>
 #include <unknwn.h>
 #include "mmreg.h"
 
@@ -141,6 +141,7 @@ struct IDirectSoundBuffer8 : public IDirectSoundBuffer {
 struct IDirectSound3DListener : public IUnknown {
 	virtual HRESULT SetDistanceFactor( D3DVALUE flDistanceFactor, DWORD dwApply ) = 0;
 	virtual HRESULT SetRolloffFactor( D3DVALUE flRolloffFactor, DWORD dwApply ) = 0;
+	virtual HRESULT SetDopplerFactor( D3DVALUE flDopplerFactor, DWORD dwApply ) = 0;
 	virtual HRESULT SetOrientation( D3DVALUE xFront, D3DVALUE yFront, D3DVALUE zFront, D3DVALUE xTop, D3DVALUE yTop, D3DVALUE zTop, DWORD dwApply ) = 0;
 	virtual HRESULT SetPosition( D3DVALUE x, D3DVALUE y, D3DVALUE z, DWORD dwApply ) = 0;
 	virtual HRESULT SetVelocity( D3DVALUE x, D3DVALUE y, D3DVALUE z, DWORD dwApply ) = 0;

@@ -40,7 +40,7 @@ meson setup "$BLD" "$SRC" --buildtype=release \
   -Denable_dxgi=false -Denable_d3d10=false -Denable_d3d11=false \
   -Dnative_sdl3=enabled -Dnative_sdl2=disabled -Dnative_glfw=disabled \
   -Dnative_xcb=disabled -Dnative_wayland=disabled \
-  --prefix="$OUT"
+  --prefix="$OUT" --libdir=lib
 ninja -C "$BLD"
 meson install -C "$BLD" >/dev/null
 

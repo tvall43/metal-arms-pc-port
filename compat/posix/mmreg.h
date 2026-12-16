@@ -1,6 +1,6 @@
 // The wave format structures of the Windows multimedia headers, for the macOS build.
 #pragma once
-#include "windows.h"
+#include <windows.h>
 
 #ifndef _WAVEFORMATEX_
 #define _WAVEFORMATEX_

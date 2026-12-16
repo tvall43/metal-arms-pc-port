@@ -726,6 +726,13 @@ f32 fpadio_GetVirtualMouseDX( void )
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+// SDL3 is the only pad backend of the non-Windows builds; the ini Backend key
+// still reaches this call through main_win.cpp, so it is accepted and ignored.
+void fpadio_SetBackend( FPadio_Backend_e oeBackend )
+{
+	(void)oeBackend;
+}
+
 BOOL fpadio_ModuleStartup( void )
 {
 	FASSERT_MSG( ! _bModuleStarted, "[ FPADIO ] Error: System already started !!!" );

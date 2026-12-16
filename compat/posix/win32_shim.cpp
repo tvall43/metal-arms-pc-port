@@ -12,7 +12,9 @@
 #include <errno.h>
 #include <dirent.h>
 #include <limits.h>
-#include <copyfile.h>
+#if defined(__APPLE__)
+	#include <copyfile.h>
+#endif
 #include <sys/stat.h>
 #include <sys/mman.h>
 #if defined(__APPLE__)
@@ -22,8 +24,12 @@
 	#include <sys/utsname.h>
 #endif
 #include <sys/time.h>
-#include <mach/mach.h>
-#include <mach-o/dyld.h>
+#if defined(__APPLE__)
+	#include <mach/mach.h>
+#endif
+#if defined(__APPLE__)
+	#include <mach-o/dyld.h>
+#endif
 
 #include "fang.h"
 #include <windows.h>
@@ -201,7 +207,14 @@ static void _SetErrorFromErrno( void ) {
 //////////////////////////////////////////////////////////////////////////////////////
 
 static inline u64 _Nanoseconds( void ) {
+#if defined(__APPLE__)
 	return clock_gettime_nsec_np( CLOCK_UPTIME_RAW );
+#else
+	struct timespec Time;
+
+	clock_gettime( CLOCK_MONOTONIC, &Time );
+	return (u64)Time.tv_sec * 1000000000ull + (u64)Time.tv_nsec;
+#endif
 }
 
 // Returns the time since the program started, so that the 32-bit millisecond counters start near zero.
@@ -579,7 +592,30 @@ static DWORD _Wait( u32 nCount, _Handle_t **apHandles, BOOL bWaitAll, DWORD nMil
 			}
 			Remain.tv_sec = (time_t)( ( nDeadline - nNow ) / 1000000000ull );
 			Remain.tv_nsec = (long)( ( nDeadline - nNow ) % 1000000000ull );
+#if defined(__APPLE__)
 			pthread_cond_timedwait_relative_np( &_Cond, &_Lock, &Remain );
+#else
+			// glibc has only the absolute wait. The deadline is an absolute
+			// nanosecond count of the same clock, and its epoch is the program
+			// start, so the Unix epoch offset is added here once.
+			{
+				static u64 nEpochOffset = 0;
+
+				if( !nEpochOffset ) {
+					struct timespec Now;
+
+					clock_gettime( CLOCK_MONOTONIC, &Now );
+					nEpochOffset = (u64)Now.tv_sec * 1000000000ull + (u64)Now.tv_nsec - _Nanoseconds();
+				}
+				Remain.tv_sec += (time_t)( nEpochOffset / 1000000000ull );
+				Remain.tv_nsec += (long)( nEpochOffset % 1000000000ull );
+				if( Remain.tv_nsec >= 1000000000L ) {
+					Remain.tv_sec += 1;
+					Remain.tv_nsec -= 1000000000L;
+				}
+				pthread_cond_timedwait( &_Cond, &_Lock, &Remain );
+			}
+#endif
 		}
 	}
 }
@@ -1796,13 +1832,27 @@ BOOL GetFileTime( HANDLE hFile, FILETIME *pCreation, FILETIME *pAccess, FILETIME
 	}
 
 	if( pCreation ) {
+#if defined(__APPLE__)
 		_TimespecToFileTime( &Stat.st_birthtimespec, pCreation );
+#else
+		// Linux has no creation time in stat; the inode change time is the
+		// closest match.
+		_TimespecToFileTime( &Stat.st_ctim, pCreation );
+#endif
 	}
 	if( pAccess ) {
+#if defined(__APPLE__)
 		_TimespecToFileTime( &Stat.st_atimespec, pAccess );
+#else
+		_TimespecToFileTime( &Stat.st_atim, pAccess );
+#endif
 	}
 	if( pWrite ) {
+#if defined(__APPLE__)
 		_TimespecToFileTime( &Stat.st_mtimespec, pWrite );
+#else
+		_TimespecToFileTime( &Stat.st_mtim, pWrite );
+#endif
 	}
 	return TRUE;
 }
@@ -1836,9 +1886,15 @@ BOOL GetFileAttributesExA( LPCSTR pszName, GET_FILEEX_INFO_LEVELS nLevel, LPVOID
 	}
 
 	pInfo->dwFileAttributes = _AttributesFromStat( &Stat );
+#if defined(__APPLE__)
 	_TimespecToFileTime( &Stat.st_birthtimespec, &pInfo->ftCreationTime );
 	_TimespecToFileTime( &Stat.st_atimespec, &pInfo->ftLastAccessTime );
 	_TimespecToFileTime( &Stat.st_mtimespec, &pInfo->ftLastWriteTime );
+#else
+	_TimespecToFileTime( &Stat.st_ctim, &pInfo->ftCreationTime );
+	_TimespecToFileTime( &Stat.st_atim, &pInfo->ftLastAccessTime );
+	_TimespecToFileTime( &Stat.st_mtim, &pInfo->ftLastWriteTime );
+#endif
 	pInfo->nFileSizeHigh = S_ISDIR( Stat.st_mode ) ? 0 : (DWORD)( (u64)Stat.st_size >> 32 );
 	pInfo->nFileSizeLow = S_ISDIR( Stat.st_mode ) ? 0 : (DWORD)Stat.st_size;
 	return TRUE;
@@ -1892,6 +1948,57 @@ BOOL DeleteFileW( LPCWSTR pszName ) {
 	return DeleteFileA( szName );
 }
 
+// Copies a regular file. macOS has copyfile(); Linux gets a plain read/write
+// loop that keeps the mode of the source.
+static BOOL _PosixCopyFile( const char *pszFrom, const char *pszTo ) {
+#if defined(__APPLE__)
+	if( copyfile( pszFrom, pszTo, NULL, COPYFILE_ALL ) != 0 ) {
+		_SetErrorFromErrno();
+		return FALSE;
+	}
+	return TRUE;
+#else
+	struct stat Stat;
+	int nFrom = open( pszFrom, O_RDONLY );
+	int nTo = -1;
+	char acBuf[64 * 1024];
+	ssize_t nBytes;
+
+	if( nFrom < 0 || fstat( nFrom, &Stat ) != 0 ) {
+		if( nFrom >= 0 ) close( nFrom );
+		_SetErrorFromErrno();
+		return FALSE;
+	}
+	nTo = open( pszTo, O_WRONLY | O_CREAT | O_TRUNC, Stat.st_mode & 0777 );
+	if( nTo < 0 ) {
+		close( nFrom );
+		_SetErrorFromErrno();
+		return FALSE;
+	}
+	while( ( nBytes = read( nFrom, acBuf, sizeof( acBuf ) ) ) > 0 ) {
+		ssize_t nWritten = 0;
+		while( nWritten < nBytes ) {
+			ssize_t nOne = write( nTo, acBuf + nWritten, (size_t)( nBytes - nWritten ) );
+			if( nOne < 0 ) {
+				if( errno == EINTR ) continue;
+				close( nFrom );
+				close( nTo );
+				_SetErrorFromErrno();
+				return FALSE;
+			}
+			nWritten += nOne;
+		}
+	}
+	close( nFrom );
+	close( nTo );
+	if( nBytes < 0 ) {
+		_SetErrorFromErrno();
+		return FALSE;
+	}
+	return TRUE;
+#endif
+}
+
 BOOL CopyFileA( LPCSTR pszFrom, LPCSTR pszTo, BOOL bFailIfExists ) {
 	char szFrom[ _PATH_BYTES ];
 	char szTo[ _PATH_BYTES ];
@@ -1912,8 +2019,7 @@ BOOL CopyFileA( LPCSTR pszFrom, LPCSTR pszTo, BOOL bFailIfExists ) {
 		SetLastError( ERROR_FILE_EXISTS );
 		return FALSE;
 	}
-	if( copyfile( szFrom, szTo, NULL, COPYFILE_ALL ) != 0 ) {
-		_SetErrorFromErrno();
+	if( !_PosixCopyFile( szFrom, szTo ) ) {
 		return FALSE;
 	}
 	return TRUE;
@@ -1942,7 +2048,7 @@ BOOL MoveFileA( LPCSTR pszFrom, LPCSTR pszTo ) {
 	if( rename( szFrom, szTo ) == 0 ) {
 		return TRUE;
 	}
-	if( errno == EXDEV && S_ISREG( StatFrom.st_mode ) && copyfile( szFrom, szTo, NULL, COPYFILE_ALL ) == 0 ) {
+	if( errno == EXDEV && S_ISREG( StatFrom.st_mode ) && _PosixCopyFile( szFrom, szTo ) ) {
 		unlink( szFrom );
 		return TRUE;
 	}
@@ -2058,9 +2164,15 @@ static BOOL _FindFill( _Handle_t *pFind, WIN32_FIND_DATAA *pData ) {
 	}
 
 	pData->dwFileAttributes = _AttributesFromStat( &Stat );
+#if defined(__APPLE__)
 	_TimespecToFileTime( &Stat.st_birthtimespec, &pData->ftCreationTime );
 	_TimespecToFileTime( &Stat.st_atimespec, &pData->ftLastAccessTime );
 	_TimespecToFileTime( &Stat.st_mtimespec, &pData->ftLastWriteTime );
+#else
+	_TimespecToFileTime( &Stat.st_ctim, &pData->ftCreationTime );
+	_TimespecToFileTime( &Stat.st_atim, &pData->ftLastAccessTime );
+	_TimespecToFileTime( &Stat.st_mtim, &pData->ftLastWriteTime );
+#endif
 	if( !S_ISDIR( Stat.st_mode ) ) {
 		pData->nFileSizeHigh = (DWORD)( (u64)Stat.st_size >> 32 );
 		pData->nFileSizeLow = (DWORD)Stat.st_size;
@@ -2969,13 +3081,30 @@ void CoUninitialize( void ) {
 // correct before the game changes the current directory.
 __attribute__((constructor)) static void _ShimStartup( void ) {
 	char szStarted[ _PATH_BYTES ];
-	uint32_t nSize = sizeof( szStarted );
 
 	if( !_nStartNanoseconds ) {
 		_nStartNanoseconds = _Nanoseconds();
 	}
-	if( _NSGetExecutablePath( szStarted, &nSize ) != 0 ) {
-		strcpy( szStarted, "/" );
+#if defined(__APPLE__)
+	{
+		uint32_t nSize = sizeof( szStarted );
+
+		if( _NSGetExecutablePath( szStarted, &nSize ) != 0 ) {
+			strcpy( szStarted, "/" );
+		}
 	}
+#else
+	{
+		// /proc/self/exe is the running executable. A readlink that does not fit
+		// leaves the buffer empty, which the caller treats as the root.
+		ssize_t nBytes = readlink( "/proc/self/exe", szStarted, sizeof( szStarted ) - 1 );
+
+		if( nBytes <= 0 ) {
+			strcpy( szStarted, "/" );
+		} else {
+			szStarted[nBytes] = 0;
+		}
+	}
+#endif
 	_MakeAbsolute( _szExePath, sizeof( _szExePath ), szStarted );
 }

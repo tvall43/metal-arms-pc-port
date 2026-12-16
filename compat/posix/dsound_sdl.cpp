@@ -41,6 +41,7 @@ static D3DVECTOR _vListenerFront = { 0.0f, 0.0f, 1.0f };
 static D3DVECTOR _vListenerTop = { 0.0f, 1.0f, 0.0f };
 static f32 _fListenerRolloff = DS3D_DEFAULTROLLOFFFACTOR;
 static f32 _fListenerDistanceFactor = DS3D_DEFAULTDISTANCEFACTOR;
+static f32 _fListenerDoppler = 1.0f;	// stored only: no velocities exist
 
 static void _MixerLock( void );
 static void _MixerUnlock( void );
@@ -80,6 +81,7 @@ public:
 	virtual ULONG Release( void );
 	virtual HRESULT SetDistanceFactor( D3DVALUE flDistanceFactor, DWORD dwApply );
 	virtual HRESULT SetRolloffFactor( D3DVALUE flRolloffFactor, DWORD dwApply );
+	virtual HRESULT SetDopplerFactor( D3DVALUE flDopplerFactor, DWORD dwApply );
 	virtual HRESULT SetOrientation( D3DVALUE xFront, D3DVALUE yFront, D3DVALUE zFront, D3DVALUE xTop, D3DVALUE yTop, D3DVALUE zTop, DWORD dwApply );
 	virtual HRESULT SetPosition( D3DVALUE x, D3DVALUE y, D3DVALUE z, DWORD dwApply );
 	virtual HRESULT SetVelocity( D3DVALUE x, D3DVALUE y, D3DVALUE z, DWORD dwApply );
@@ -1141,6 +1143,23 @@ HRESULT _CListener::SetDistanceFactor( D3DVALUE flDistanceFactor, DWORD dwApply 
 
 	_MixerLock();
 	_fListenerDistanceFactor = flDistanceFactor;
+	_MixerUnlock();
+
+	return DS_OK;
+}
+
+
+// Nothing in the game moves fast enough for a Doppler shift to be audible, and the
+// buffer velocities stay at zero, so the factor is only stored.
+HRESULT _CListener::SetDopplerFactor( D3DVALUE flDopplerFactor, DWORD dwApply )
+{
+	if( flDopplerFactor < 0.0f )
+	{
+		return DSERR_INVALIDPARAM;
+	}
+
+	_MixerLock();
+	_fListenerDoppler = flDopplerFactor;
 	_MixerUnlock();
 
 	return DS_OK;

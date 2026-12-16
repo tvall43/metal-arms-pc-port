@@ -383,6 +383,18 @@ HWND GetDesktopWindow( void )
 	return NULL;
 }
 
+HWND FindWindowA( LPCSTR pszClass, LPCSTR pszName ) {
+	(void)pszName;
+	if( !_Win.pWindow ) {
+		return NULL;
+	}
+	// The engine registers exactly one window class, "Fang D3D Window".
+	if( pszClass && strcmp( pszClass, "Fang D3D Window" ) != 0 ) {
+		return NULL;
+	}
+	return (HWND)_Win.pWindow;
+}
+
 
 //
 //
@@ -1694,7 +1706,13 @@ static void _HandleEvent( const SDL_Event *pEvent )
 		break;
 
 	case SDL_EVENT_MOUSE_WHEEL:
+		// SDL 3.4 reports the wheel in whole clicks (integer_y); older SDL gives
+		// only the float y, whose sign and rounding are good enough here.
+#if SDL_VERSION_ATLEAST(3,4,0)
 		if( pEvent->wheel.windowID!=SDL_GetWindowID( _Win.pWindow ) || pEvent->wheel.integer_y==0 )
+#else
+		if( pEvent->wheel.windowID!=SDL_GetWindowID( _Win.pWindow ) || (LONG)pEvent->wheel.y==0 )
+#endif
 		{
 			break;
 		}
@@ -1703,7 +1721,11 @@ static void _HandleEvent( const SDL_Event *pEvent )
 		Point.x = (LONG)pEvent->wheel.mouse_x;
 		Point.y = (LONG)pEvent->wheel.mouse_y;
 		ClientToScreen( hWnd, &Point );
+#if SDL_VERSION_ATLEAST(3,4,0)
 		nHeight = pEvent->wheel.integer_y * WHEEL_DELTA;
+#else
+		nHeight = (LONG)pEvent->wheel.y * WHEEL_DELTA;
+#endif
 		if( pEvent->wheel.direction == SDL_MOUSEWHEEL_FLIPPED )
 		{
 			nHeight = -nHeight;

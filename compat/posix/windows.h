@@ -124,11 +124,19 @@ typedef MA_MEMORYSTATUS *LPMEMORYSTATUS;
 #define MAKEWORD(a, b) ((WORD)(((BYTE)(a)) | ((WORD)((BYTE)(b))) << 8))
 #define MAKELONG(a, b) ((LONG)(((WORD)(a)) | ((DWORD)((WORD)(b))) << 16))
 #define MAKEFOURCC(ch0, ch1, ch2, ch3) ((DWORD)(BYTE)(ch0) | ((DWORD)(BYTE)(ch1) << 8) | ((DWORD)(BYTE)(ch2) << 16) | ((DWORD)(BYTE)(ch3) << 24))
+#ifdef __cplusplus
+// libstdc++ declares std::min/std::max with the bare identifiers, so a min/max
+// macro breaks every <algorithm> include after this header. Inline templates
+// keep the unqualified engine calls working.
+template <class _T> inline const _T &max( const _T &a, const _T &b ) { return a > b ? a : b; }
+template <class _T> inline const _T &min( const _T &a, const _T &b ) { return a < b ? a : b; }
+#else
 #ifndef max
 #define max(a, b) (((a) > (b)) ? (a) : (b))
 #endif
 #ifndef min
 #define min(a, b) (((a) < (b)) ? (a) : (b))
+#endif
 #endif
 #define _MAX_PATH 260
 #define _MAX_DRIVE 3

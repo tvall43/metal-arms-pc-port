@@ -17,7 +17,9 @@
 	#include <mach/mach_vm.h>
 	#include <malloc/malloc.h>
 #else
-	#include <malloc.h>		// malloc_usable_size
+	// compat/posix/malloc.h is a stub, and the system header would declare malloc
+	// behind the macros again, so the one function that is needed is declared here.
+	extern "C" size_t malloc_usable_size( void *pMem );
 #endif
 #include <pthread.h>
 #include <stdint.h>
@@ -134,7 +136,7 @@ static void _Reserve( void ) {
 			// Linux: reserve the range without committing it. The pages get real memory
 			// only when they are first written, like the mach reservation above.
 			void *pGot = mmap( (void *)nAddress, anBytes[i], PROT_READ | PROT_WRITE,
-				MAP_FIXED_NORESERVE | MAP_PRIVATE | MAP_ANONYMOUS, -1, 0 );
+				MAP_FIXED_NOREPLACE | MAP_NORESERVE | MAP_PRIVATE | MAP_ANONYMOUS, -1, 0 );
 
 			if( pGot != MAP_FAILED ) {
 				_pArena = (uint8_t *)pGot;
@@ -146,7 +148,7 @@ static void _Reserve( void ) {
 	}
 
 	if( !_pArena ) {
-		_Fatal( "no free address range between 4 GB and 6 GB for the heap", NULL );
+		_Fatal( "no free address range for the heap", NULL );
 	}
 
 	// The last header is a block of size 0 that is always in use, so that a join never
@@ -298,8 +300,8 @@ static void _RegisterZone( void ) {
 	_Zone.memalign = _ZoneMemalign;
 	_Zone.free_definite_size = _ZoneFreeSized;
 	malloc_zone_register( &_Zone );
-#endif	// __APPLE__
 }
+#endif	// __APPLE__
 
 extern "C" void *ma_window_Alloc( size_t nBytes, size_t nAlign ) {
 	void *pMem;

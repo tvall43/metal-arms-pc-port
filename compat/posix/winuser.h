@@ -366,6 +366,10 @@ BOOL IsIconic(HWND hWnd);
 BOOL IsWindowVisible(HWND hWnd);
 HWND GetParent(HWND hWnd);
 HWND GetDesktopWindow(void);
+// The game window is the only window this process has. The class name the
+// engine registers ("Fang D3D Window") is matched; the title is ignored
+// because the callers pass NULL.
+HWND FindWindowA(LPCSTR pszClass, LPCSTR pszName);
 HWND GetFocus(void);
 HWND SetFocus(HWND hWnd);
 HWND GetActiveWindow(void);

@@ -672,8 +672,19 @@ u8 fang_ConvertEndian( u8 num ) {
 			FANG_VA_LIST args;
 			FANG_VA_START( args, pszFormat );
 
+#if defined(MA_LINUX)
+			// On x86_64 SysV a va_list is a structure passed by reference, and
+			// the callback advances its state; give the callback its own copy.
+			FANG_VA_LIST argsCallback;
+			va_copy( argsCallback, args );
+#endif
+
 			if( Fang_ConfigDefs.pFang_FcnPrintf ) {
+#if defined(MA_LINUX)
+				Fang_ConfigDefs.pFang_FcnPrintf( pszFormat, argsCallback );
+#else
 				Fang_ConfigDefs.pFang_FcnPrintf( pszFormat, args );
+#endif
 			}
 
 			_vsnprintf( _aszDevPrintfString, _MAX_DEV_PRINT_STRING_LEN, pszFormat, args );

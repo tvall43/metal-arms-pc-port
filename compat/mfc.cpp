@@ -7,6 +7,10 @@
 
 #include <cstdio>
 
+// The non-Windows builds run the game loop on the calling thread (see
+// fdx8loop.cpp), so they use the CString part of this file only.
+#if !defined(__APPLE__) && !defined(MA_LINUX)
+
 CWinThread::CWinThread()
     : m_bAutoDelete( FALSE )
     , m_hThread( NULL )
@@ -149,6 +153,8 @@ BOOL CWinThread::PostThreadMessage( UINT nMessage, WPARAM wParam, LPARAM lParam 
     }
     return ::PostThreadMessage( m_nThreadID, nMessage, wParam, lParam ) != FALSE;
 }
+
+#endif	// !__APPLE__ && !MA_LINUX
 
 // ---------------------------------------------------------------------------
 // CString
