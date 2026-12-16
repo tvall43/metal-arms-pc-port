@@ -121,7 +121,11 @@ BOOL CFScriptSystem::ModuleStartup()
 	m_bLevelInitted = FALSE;
 
 	m_pEventTable = CFStringTable::CreateTable("event names");
-	m_pMemBlock = (u8 *)(fres_Alloc(_uMemBlockSize));
+	// The event queue writes CEventInst, whose class carries the 16-byte alignment of
+	// FCLASS_BYTE_ALIGN, so GCC stores it with a single aligned SSE instruction. The
+	// plain fres_Alloc() of the original code aligns to 4 bytes only, and the store
+	// then faults (SIGSEGV at si_addr 0) once the queue leaves a 4-mod-16 address.
+	m_pMemBlock = (u8 *)(fres_AlignedAlloc(_uMemBlockSize, FCLASS_BYTE_ALIGN));
 	m_paNativeFunc = (AMX_NATIVE_INFO*) fres_Alloc(FScriptSystem_uMaxNatives* sizeof (AMX_NATIVE_INFO));
 	m_paScriptPool = (CFScript*) fres_Alloc(sizeof(CFScript)*FSCRIPTSYSTEM_MAXUNIQUESCRIPTS);
 	m_paScriptInstList = (CFScriptInst*) fres_Alloc(sizeof(CFScriptInst)* FSCRIPTSYSTEM_MAXSCRIPTSINSTS);
