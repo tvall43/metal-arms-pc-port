@@ -757,6 +757,17 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo )
 	FVid_Dev = _CurAdapterInfo.VidDev;
 	FVid_Mode = _CurVidModeInfo.VidMode;
 
+	// The presentation follows the REQUEST, not the matched table entry.
+	// This port never changes the display mode: "fullscreen" only means a
+	// window with no frame that covers the display, with the requested
+	// backbuffer presented into it. When the table has no fullscreen entry
+	// at the requested size, the matcher above falls back to a windowed
+	// entry -- keep the user's choice anyway, or a fullscreen request at a
+	// non-desktop resolution would come up with a title bar (the R166 fork
+	// port regressed exactly that).
+	FVid_Mode.nFlags = ( FVid_Mode.nFlags & ~FVID_MODEFLAG_WINDOWED ) |
+					   ( pWinInfo->VidMode.nFlags & FVID_MODEFLAG_WINDOWED );
+
 	FDX8_pD3D = Direct3DCreate8( D3D_SDK_VERSION );
 
 	if( _CreateWindow() ) 
@@ -2631,6 +2642,8 @@ static BOOL _CreateWindow( void )
 	// gets a window with a title bar in the centre of the work area, so that the user can move it. The port
 	// never changes the display mode. On macOS the SDL3 window has no frame, so the mode flag decides as before.
 	// _WndProc reads the same value, so that only a window with no frame refuses to be moved.
+	// A fullscreen request is ALWAYS a window with no frame that covers the display (see the flag restoration
+	// in fvid_CreateWindow); a windowed picture at least the size of the desktop is borderless as well.
 	_bBorderlessWindow = !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED );
 #if !defined(__APPLE__)
 	MONITORINFO Monitor;
@@ -2642,8 +2655,9 @@ static BOOL _CreateWindow( void )
 	}
 	const RECT &Screen = Monitor.rcMonitor;
 	const RECT &WorkArea = Monitor.rcWork;
-	_bBorderlessWindow = ( FVid_Mode.nPixelsAcross >= Screen.right - Screen.left &&
-						   FVid_Mode.nPixelsDown >= Screen.bottom - Screen.top );
+	_bBorderlessWindow = _bBorderlessWindow ||
+		( FVid_Mode.nPixelsAcross >= Screen.right - Screen.left &&
+		  FVid_Mode.nPixelsDown >= Screen.bottom - Screen.top );
 #else
 	const RECT Screen = { 0, 0, GetSystemMetrics( SM_CXSCREEN ), GetSystemMetrics( SM_CYSCREEN ) };
 #endif
