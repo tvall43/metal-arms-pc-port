@@ -270,7 +270,8 @@ through DXVK native on Vulkan, the window/input/audio layer is SDL3
 (`compat/posix`), and the engine's 32-bit data layout is kept with `FPTR32`
 fields and a reserved 1 GB heap inside the low 4 GB.
 
-Requirements: x86_64 Linux, CMake >= 3.20, g++ with C++11, SDL3 >= 3.2
+Requirements: Linux (x86_64; aarch64 as described below), CMake >= 3.20,
+g++ with C++11, SDL3 >= 3.2
 (headers and runtime), a Vulkan loader and driver, and the DXVK native
 libraries built by `tools/linux_dxvk.sh` at its pinned commit into
 `build/deps/dxvk-install`. `SDL3_ttf` >= 3.2 and a system font (DejaVu Sans,
@@ -301,9 +302,9 @@ and reads `uc_mcontext.pc`/`regs[29]` in the crash logger.
 `tools/dxvk-optional-storage-bits.patch` (applied by `tools/linux_dxvk.sh`)
 makes DXVK's 8/16-bit storage-buffer requirements optional because the
 D3D8/D3D9 shaders do not use them; Adreno 6xx Turnip lacks those features and
-is otherwise Vulkan 1.3 capable. The aarch64 build
-has only been checked to start up under emulation (window, DXVK on lavapipe);
-it has not been played on ARM hardware yet.
+is otherwise Vulkan 1.3 capable. The aarch64 build reaches the title screen
+on real ARM hardware (OnePlus 6, Adreno 630, Mesa 25.0.7 Turnip under
+postmarketOS); gameplay on ARM has not been tested yet.
 
 ## Repository layout
 
