@@ -24,7 +24,7 @@ if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$COMMIT" ] && ls "$OUT"/lib/libdxvk
   exit 0
 fi
 
-for tool in git meson ninja glslangValidator; do
+for tool in git meson ninja glslangValidator patch; do
   command -v "$tool" >/dev/null || { echo "linux_dxvk: $tool is missing" >&2; exit 1; }
 done
 
@@ -35,6 +35,7 @@ git -C "$SRC" remote add origin "$URL"
 git -C "$SRC" fetch -q --depth 1 origin "$COMMIT"
 git -C "$SRC" checkout -q FETCH_HEAD
 git -C "$SRC" submodule update -q --init --recursive --depth 1
+patch -d "$SRC" -p1 --forward < "$ROOT/tools/dxvk-optional-storage-bits.patch"
 
 meson setup "$BLD" "$SRC" --buildtype=release \
   -Denable_dxgi=false -Denable_d3d10=false -Denable_d3d11=false \

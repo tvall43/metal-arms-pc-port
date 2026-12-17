@@ -297,7 +297,11 @@ The same tree builds for aarch64 Linux: point CMake at an aarch64 toolchain
 into `build/deps/dxvk-install`; the result is `build/linux-aarch64/metalarms`
 with the same low 4 GB window (the non-PIE image links at 0x400000). The
 AArch64 port supplies the window-stack trampoline (`ma_window_CallOnStack`)
-and reads `uc_mcontext.pc`/`regs[29]` in the crash logger. The aarch64 build
+and reads `uc_mcontext.pc`/`regs[29]` in the crash logger.
+`tools/dxvk-optional-storage-bits.patch` (applied by `tools/linux_dxvk.sh`)
+makes DXVK's 8/16-bit storage-buffer requirements optional because the
+D3D8/D3D9 shaders do not use them; Adreno 6xx Turnip lacks those features and
+is otherwise Vulkan 1.3 capable. The aarch64 build
 has only been checked to start up under emulation (window, DXVK on lavapipe);
 it has not been played on ARM hardware yet.
 
