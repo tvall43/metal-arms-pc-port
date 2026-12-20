@@ -47,7 +47,7 @@
 #define _CTL_HWND			((HWND)0x0D200000)
 #define _CTL_OF( hwnd )		((int)((ULONG_PTR)(hwnd) & 0xFFFF))
 
-#define _MAX_CONTROLS		48
+#define _MAX_CONTROLS		160
 #define _MAX_TEXT			512
 #define _MAX_COMBO_ITEMS	64
 
@@ -70,6 +70,7 @@
 #define _COL_BORDER_HOVER	0x9E9E9E
 #define _COL_ACCENT			0x1A66C2
 #define _COL_EDIT_BG		0xFFFFFF
+#define _COL_EDIT_BG_OFF	0xE9E9E9
 #define _COL_ITEM_HOVER		0xE2ECFB
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -115,6 +116,9 @@ typedef struct {
 #define _ITEM_HEIGHT		22
 
 static _Launcher_t _Launcher;
+// Non-zero while the dialog is changing many controls at once (building the
+// pages, switching tabs). Mutators defer the redraw until the batch ends.
+static int _nPaintBatch = 0;
 
 //////////////////////////////////////////////////////////////////////////////////////
 // The font of the launcher:
@@ -362,10 +366,10 @@ static void _PaintCtl( _Ctl_t *pCtl, int nIndex ) {
 		float fBox = 14.0f;
 		float fBoxY = Rect.y + ( Rect.h - fBox ) * 0.5f;
 		SDL_FRect Box = { Rect.x, fBoxY, fBox, fBox };
-		_PaintRect( pRenderer, Box.x, Box.y, Box.w, Box.h, _COL_EDIT_BG );
-		_PaintBorder( pRenderer, &Box, bHover ? _COL_ACCENT : _COL_BORDER );
+		_PaintRect( pRenderer, Box.x, Box.y, Box.w, Box.h, pCtl->bEnabled ? _COL_EDIT_BG : _COL_EDIT_BG_OFF );
+		_PaintBorder( pRenderer, &Box, ( bHover && pCtl->bEnabled ) ? _COL_ACCENT : _COL_BORDER );
 		if( pCtl->bChecked ) {
-			_PaintCheck( pRenderer, Box.x, Box.y, _COL_ACCENT );
+			_PaintCheck( pRenderer, Box.x, Box.y, pCtl->bEnabled ? _COL_ACCENT : _COL_TEXT_OFF );
 		}
 		int nH = _nFontHeight ? _nFontHeight : 13;
 		_PaintText( pRenderer, pCtl->szText, Rect.x + 22, Rect.y + ( Rect.h - (float)nH ) * 0.5f, pCtl->bEnabled );
@@ -388,7 +392,7 @@ static void _PaintCtl( _Ctl_t *pCtl, int nIndex ) {
 	}
 
 	if( strcmp( pCtl->szClass, "EDIT" ) == 0 ) {
-		_PaintRect( pRenderer, Rect.x, Rect.y, Rect.w, Rect.h, _COL_EDIT_BG );
+		_PaintRect( pRenderer, Rect.x, Rect.y, Rect.w, Rect.h, pCtl->bEnabled ? _COL_EDIT_BG : _COL_EDIT_BG_OFF );
 		_PaintBorder( pRenderer, &Rect, ( _Launcher.nFocus == nIndex ) ? _COL_ACCENT : _COL_BORDER );
 		int nH = _nFontHeight ? _nFontHeight : 13;
 		_PaintText( pRenderer, pCtl->szText, Rect.x + 6, Rect.y + ( Rect.h - (float)nH ) * 0.5f, pCtl->bEnabled );
@@ -418,17 +422,17 @@ static void _PaintCtl( _Ctl_t *pCtl, int nIndex ) {
 
 	if( strcmp( pCtl->szClass, "COMBOBOX" ) == 0 ) {
 		Uint32 nBorder = ( _Launcher.nPopupCtl == nIndex ) ? _COL_ACCENT : ( bHover ? _COL_BORDER_HOVER : _COL_BORDER );
-		_PaintRect( pRenderer, Rect.x, Rect.y, Rect.w, Rect.h, _COL_EDIT_BG );
+		_PaintRect( pRenderer, Rect.x, Rect.y, Rect.w, Rect.h, pCtl->bEnabled ? _COL_EDIT_BG : _COL_EDIT_BG_OFF );
 		_PaintBorder( pRenderer, &Rect, nBorder );
 		// The closed box: the arrow sits in a 20px strip on the right.
 		float fStripX = Rect.x + Rect.w - 20;
-		_PaintArrowDown( pRenderer, fStripX + 6, Rect.y + Rect.h * 0.5f - 2, 9, 5, _COL_TEXT );
+		_PaintArrowDown( pRenderer, fStripX + 6, Rect.y + Rect.h * 0.5f - 2, 9, 5, pCtl->bEnabled ? _COL_TEXT : _COL_TEXT_OFF );
 		const char *pszSel = ( pCtl->nSel >= 0 && pCtl->nSel < pCtl->nItemCount ) ? pCtl->aszItems[pCtl->nSel] : "";
 		int nH = _nFontHeight ? _nFontHeight : 13;
 		if( pszSel && pszSel[0] ) {
 			char szTrimmed[80];
 			SDL_strlcpy( szTrimmed, pszSel, sizeof(szTrimmed) );
-			_PaintText( pRenderer, szTrimmed, Rect.x + 6, Rect.y + ( Rect.h - (float)nH ) * 0.5f, TRUE );
+			_PaintText( pRenderer, szTrimmed, Rect.x + 6, Rect.y + ( Rect.h - (float)nH ) * 0.5f, pCtl->bEnabled );
 		}
 	}
 }
@@ -477,6 +481,25 @@ static void _Paint( void ) {
 		}
 	}
 	SDL_RenderPresent( pRenderer );
+}
+
+static void _RequestPaint( void ) {
+	if( _nPaintBatch <= 0 ) {
+		_Paint();
+	}
+}
+
+void ma_dlg_BeginUpdate( void ) {
+	_nPaintBatch++;
+}
+
+void ma_dlg_EndUpdate( void ) {
+	if( _nPaintBatch > 0 ) {
+		_nPaintBatch--;
+	}
+	if( _nPaintBatch == 0 ) {
+		_Paint();
+	}
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -848,14 +871,14 @@ static LRESULT _SendMessageCtl( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lPar
 		if( strcmp( pCtl->szClass, "EDIT" ) == 0 ) {
 			pCtl->nCaret = (int)strlen( pCtl->szText );
 		}
-		_Paint();
+		_RequestPaint();
 		return 1;
 
 	case _BM_GETCHECK:
 		return pCtl->bChecked ? _BST_CHECKED : _BST_UNCHECKED;
 	case _BM_SETCHECK:
 		pCtl->bChecked = ( wParam != 0 );
-		_Paint();
+		_RequestPaint();
 		return 0;
 
 	case _CB_RESETCONTENT:
@@ -864,7 +887,7 @@ static LRESULT _SendMessageCtl( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lPar
 		}
 		pCtl->nItemCount = 0;
 		pCtl->nSel = -1;
-		_Paint();
+		_RequestPaint();
 		return 0;
 	case _CB_ADDSTRING:
 		if( pCtl->nItemCount < _MAX_COMBO_ITEMS ) {
@@ -873,7 +896,7 @@ static LRESULT _SendMessageCtl( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lPar
 		return (LRESULT)( pCtl->nItemCount - 1 );
 	case _CB_SETCURSEL:
 		pCtl->nSel = (int)wParam;
-		_Paint();
+		_RequestPaint();
 		return (LRESULT)pCtl->nSel;
 	case _CB_GETCURSEL:
 		return (LRESULT)pCtl->nSel;
@@ -1037,8 +1060,47 @@ BOOL ma_dlg_EnableWindow( HWND hWnd, BOOL bEnable ) {
 	}
 	BOOL bWas = pCtl->bEnabled;
 	pCtl->bEnabled = bEnable ? TRUE : FALSE;
-	_Paint();
+	_RequestPaint();
 	return bWas;
+}
+
+// The launch dialog shows one settings page at a time with ShowWindow on the
+// child controls. A hidden control is skipped by the hit test and the painter,
+// which is exactly the tab behaviour the dialog needs.
+BOOL ma_dlg_ShowWindow( HWND hWnd, int nCmdShow ) {
+	_Ctl_t *pCtl = _CtlOf( hWnd );
+	if( !pCtl ) {
+		return FALSE;
+	}
+	BOOL bWas = pCtl->bVisible;
+	pCtl->bVisible = ( nCmdShow != SW_HIDE ) ? TRUE : FALSE;
+	if( !pCtl->bVisible ) {
+		int nIndex = (int)( pCtl - _Launcher.aCtl );
+		if( _Launcher.nPopupCtl == nIndex ) {
+			_Launcher.nPopupCtl = -1;
+			_Launcher.nPopupItem = -1;
+			_Launcher.nPopupScroll = 0;
+		}
+		if( _Launcher.nFocus == nIndex ) {
+			_Launcher.nFocus = -1;
+		}
+		if( _Launcher.nCapture == nIndex ) {
+			_Launcher.nCapture = -1;
+		}
+		if( _Launcher.nHover == nIndex ) {
+			_Launcher.nHover = -1;
+		}
+	}
+	_RequestPaint();
+	return bWas;
+}
+
+BOOL ma_dlg_IsWindowVisible( HWND hWnd ) {
+	_Ctl_t *pCtl = _CtlOf( hWnd );
+	if( !pCtl ) {
+		return FALSE;
+	}
+	return pCtl->bVisible;
 }
 
 BOOL ma_dlg_SetWindowPos( HWND hWnd, HWND hWndInsertAfter, int nX, int nY, int nW, int nH, UINT nFlags ) {
@@ -1055,7 +1117,7 @@ BOOL ma_dlg_SetWindowPos( HWND hWnd, HWND hWndInsertAfter, int nX, int nY, int n
 		pCtl->nW = nW;
 		pCtl->nH = nH;
 	}
-	_Paint();
+	_RequestPaint();
 	return TRUE;
 }
 

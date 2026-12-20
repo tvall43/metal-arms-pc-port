@@ -84,7 +84,7 @@ static char _szMoviePath[512] = "MOVIES\\";
 // open.
 static FILE *_pLogFile = NULL;
 //R69: bump this every round; it is printed in the log header (see the banner).
-#define MA_PORT_ROUND	"R166"
+#define MA_PORT_ROUND	"R167"
 // Optional banner tag for one-off configurations (CMake MA_BUILD_TAG, e.g.
 // " (O2)"); empty in the normal build so the round alone identifies the exe.
 #ifndef MA_PORT_BUILD_TAG
@@ -514,6 +514,12 @@ static u32  _nDisplay			= 0;	// D3D adapter number, 0 = the main display of Wind
 static u32  _nMSAA				= 0;	//R139: requested sample count, 0=off
 static s32  _nFrameRateCap		= 60;	// frames per second while the governor is off, 0 = no limit
 
+// Debug settings that the launch dialog exposes. They are gated on Developer
+// mode and ignored in retail.
+static BOOL _bPlayerDeath		= TRUE;	// debug: off = player never dies
+static BOOL _bViewBounds		= GAMELOOP_DEFAULT_VIEW_BOUNDS;
+static BOOL _bDebugAI			= FALSE;
+
 // Control identifiers.
 #define _ID_MASTEREDIT		1000
 #define _ID_BROWSE			1001
@@ -533,6 +539,25 @@ static s32  _nFrameRateCap		= 60;	// frames per second while the governor is off
 #define _ID_MSAA			1015
 #define _ID_MODS			1016
 #define _ID_DISPLAY			1017
+
+// Tab strip and the settings that moved out of the ini.
+#define _ID_TAB_FIRST		1020
+#define _ID_MOVIESCALING	1030
+#define _ID_FRAMECAP		1031
+#define _ID_MODROOTEDIT		1032
+#define _ID_BROWSE_MODROOT	1033
+#define _ID_AUDIO2D			1034
+#define _ID_AUDIOMIN		1035
+#define _ID_INPUTBACKEND	1036
+#define _ID_MOUSESENS		1037
+#define _ID_PLAYERDEATH		1039
+#define _ID_VIEWBOUNDS		1041
+#define _ID_DEBUGAI			1043
+#define _ID_DEVMODE			1045
+#define _ID_KEYMAP_FIRST	1046
+#define _ID_TEMPPROBES		1058
+#define _ID_WIRELIGHT		1059
+#define _ID_WIRECULL		1060
 
 static HWND _hwndStatus = NULL;
 static BOOL _bStartRequested = FALSE;
@@ -599,6 +624,67 @@ static u32 _ParseKeyName( const char *pszName )
 		}
 	}
 	return 0;
+}
+
+// The keyboard actions the launcher edits. The order is the row order of the
+// Input page; _aszKeyMap keeps the text the user typed so a blank entry keeps
+// the default binding and an unrecognized one is reported by _ApplyKeyMap.
+#define _MAX_KEY_ACTIONS 12
+static const struct { const char *pszName; const char *pszLabel; int nInputID; } _aKeyActions[_MAX_KEY_ACTIONS] = {
+	{ "Jump",            "Jump",             FPADIO_INPUT_CROSS_BOTTOM },
+	{ "SelectPrimary",   "Primary",          FPADIO_INPUT_CROSS_RIGHT },
+	{ "SelectSecondary", "Secondary",        FPADIO_INPUT_CROSS_LEFT },
+	{ "Action",          "Action",           FPADIO_INPUT_CROSS_TOP },
+	{ "Start",           "Start",            FPADIO_INPUT_START },
+	{ "Back",            "Back",             FPADIO_INPUT_XB_DBUTTON_BACK },
+	{ "Fire",            "Fire",             FPADIO_INPUT_TRIGGER_RIGHT },
+	{ "Aim",             "Aim",              FPADIO_INPUT_TRIGGER_LEFT },
+	{ "Black",           "Black",            FPADIO_INPUT_XB_ABUTTON_BLACK },
+	{ "White",           "White",            FPADIO_INPUT_XB_ABUTTON_WHITE },
+	{ "Crouch",          "Crouch",           FPADIO_INPUT_XB_DBUTTON_STICK_LEFT },
+	{ "Melee",           "Melee",            FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT },
+};
+static char _aszKeyMap[_MAX_KEY_ACTIONS][64];
+
+static void _ApplyKeyMap( void )
+{
+	u32 auKeys[ FPADIO_MAX_INPUTS ];
+	int i;
+
+	fang_MemZero( auKeys, sizeof( auKeys ) );
+	for( i = 0; i < _MAX_KEY_ACTIONS; ++i ) {
+		if( _aszKeyMap[i][0] ) {
+			u32 uVK = _ParseKeyName( _aszKeyMap[i] );
+			if( uVK ) {
+				auKeys[ _aKeyActions[i].nInputID - 1 ] = uVK;
+			} else {
+				DEVPRINTF( "[ma] [KEYMAP] %s=%s: unknown key name; using the default binding.\n",
+					_aKeyActions[i].pszName, _aszKeyMap[i] );
+			}
+		}
+	}
+	fpadio_SetSynthKeyOverrides( auKeys );
+}
+
+// A relative ModRoot is relative to the exe, which is where the packaged
+// mods\ folder lives. Store an absolute path so the mod loader and the
+// launcher agree no matter what the current directory is.
+static void _NormalizeModRoot( void )
+{
+	if( !_szModRoot[0] ) {
+		return;
+	}
+	char szFull[MAX_PATH];
+	const BOOL bAbsolute = ( ( _szModRoot[0] == '\\' ) || ( _szModRoot[0] == '/' ) ||
+		( _szModRoot[1] == ':' ) );
+	const char *pszPath = _szModRoot;
+	if( !bAbsolute && _szExeDir[0] ) {
+		snprintf( szFull, sizeof(szFull), "%s%s", _szExeDir, _szModRoot );
+		pszPath = szFull;
+	}
+	if( GetFullPathNameA( pszPath, sizeof(_szModRoot), _szModRoot, NULL ) == 0 ) {
+		_szModRoot[0] = '\0';
+	}
 }
 // ---------------------------------------------------------------------------
 
@@ -672,23 +758,7 @@ static void _LoadConfig( void )
 			_bModRootFromEnvironment = TRUE;
 		}
 	}
-	{
-		// Store an absolute path. Relative ModRoot values are relative to the
-		// exe, which is where the packaged mods\ folder lives.
-		if( _szModRoot[0] ) {
-			char szFull[MAX_PATH];
-			const BOOL bAbsolute = ( ( _szModRoot[0] == '\\' ) || ( _szModRoot[0] == '/' ) ||
-				( _szModRoot[1] == ':' ) );
-			const char *pszPath = _szModRoot;
-			if( !bAbsolute && _szExeDir[0] ) {
-				snprintf( szFull, sizeof(szFull), "%s%s", _szExeDir, _szModRoot );
-				pszPath = szFull;
-			}
-			if( GetFullPathNameA( pszPath, sizeof(_szModRoot), _szModRoot, NULL ) == 0 ) {
-				_szModRoot[0] = '\0';
-			}
-		}
-	}
+	_NormalizeModRoot();
 	_bModsEnabled = oSettings.ReadCustomInt( "Mods", "Enabled", 0 ) ? TRUE : FALSE;
 	// A test launch or an automated environment override is explicit; it may
 	// turn mod loading on for this run without changing the saved checkbox.
@@ -732,6 +802,11 @@ static void _LoadConfig( void )
 	_nFrameRateCap = oSettings.ReadCustomInt( "Video", "FrameRateCap", 60 );
 	if( _nFrameRateCap < 0 ) _nFrameRateCap = 0;
 	_bLogFileEnabled = oSettings.ReadCustomInt( "Debug", "LogFile", _LOGFILE_DEFAULT ) ? TRUE : FALSE;
+	// Debug option: off makes the player invulnerable/deathless, so retail
+	// ignores it and _RunGame forces player death on.
+	_bPlayerDeath = oSettings.ReadCustomInt( "Debug", "PlayerDeath", 1 ) ? TRUE : FALSE;
+	_bViewBounds = oSettings.ReadCustomInt( "Debug", "ViewBounds", GAMELOOP_DEFAULT_VIEW_BOUNDS ) ? TRUE : FALSE;
+	_bDebugAI = oSettings.ReadCustomInt( "Debug", "DebugAI", 0 ) ? TRUE : FALSE;
 	//R62: the R45-R61 invisibility-hunt probes are opt-in (see ma_winDlg.cpp).
 	FWin_bTEMPDebugProbes = oSettings.ReadCustomInt( "Debug", "TempProbes", 0 ) ? TRUE : FALSE;
 	//R68: forces only the diffuse (light) pass of the watched meshes to flat white.
@@ -787,40 +862,10 @@ static void _LoadConfig( void )
 	// [KEYMAP] button overrides (phase 2): optional per-action bindings for
 	// the keyboard synth. Absent entry = default binding (see fdx8padio.cpp;
 	// documented in HANDOFF.md). Buttons only; WASD / IJKL / arrows are fixed.
-	{
-		static const struct { const char *pszName; int nInputID; } _aKeyActions[] = {
-			{ "Jump",           FPADIO_INPUT_CROSS_BOTTOM },
-			{ "SelectPrimary",  FPADIO_INPUT_CROSS_RIGHT },
-			{ "SelectSecondary",FPADIO_INPUT_CROSS_LEFT },
-			{ "Action",         FPADIO_INPUT_CROSS_TOP },
-			{ "Start",          FPADIO_INPUT_START },
-			{ "Back",           FPADIO_INPUT_XB_DBUTTON_BACK },
-			{ "Fire",           FPADIO_INPUT_TRIGGER_RIGHT },
-			{ "Aim",            FPADIO_INPUT_TRIGGER_LEFT },
-			{ "Black",          FPADIO_INPUT_XB_ABUTTON_BLACK },
-			{ "White",          FPADIO_INPUT_XB_ABUTTON_WHITE },
-			{ "Crouch",         FPADIO_INPUT_XB_DBUTTON_STICK_LEFT },
-			{ "Melee",          FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT },
-		};
-		u32 auKeys[ FPADIO_MAX_INPUTS ];
-		u32 i;
-
-		fang_MemZero( auKeys, sizeof( auKeys ) );
-		for( i = 0; i < sizeof( _aKeyActions ) / sizeof( _aKeyActions[0] ); ++i ) {
-			char szKey[64];
-			oSettings.ReadCustomString( "KEYMAP", _aKeyActions[i].pszName, "", szKey, sizeof( szKey ) );
-			if( szKey[0] ) {
-				u32 uVK = _ParseKeyName( szKey );
-				if( uVK ) {
-					auKeys[ _aKeyActions[i].nInputID - 1 ] = uVK;
-				} else {
-					DEVPRINTF( "[ma] [KEYMAP] %s=%s: unknown key name; using the default binding.\n",
-						_aKeyActions[i].pszName, szKey );
-				}
-			}
-		}
-		fpadio_SetSynthKeyOverrides( auKeys );
+	for( int i = 0; i < _MAX_KEY_ACTIONS; ++i ) {
+		oSettings.ReadCustomString( "KEYMAP", _aKeyActions[i].pszName, "", _aszKeyMap[i], sizeof( _aszKeyMap[i] ) );
 	}
+	_ApplyKeyMap();
 }
 
 static void _SaveConfig( void )
@@ -845,13 +890,20 @@ static void _SaveConfig( void )
 	oSettings.WriteCustomInt( "Video", "FrameRateCap", (int)_nFrameRateCap );
 	if( _bDevMode ) {
 		oSettings.WriteCustomInt( "Debug", "LogFile", _bLogFileEnabled ? 1 : 0 );
+		oSettings.WriteCustomInt( "Debug", "PlayerDeath", _bPlayerDeath ? 1 : 0 );
 		oSettings.WriteCustomInt( "Debug", "TempProbes", FWin_bTEMPDebugProbes ? 1 : 0 );
 		oSettings.WriteCustomInt( "Debug", "WireLightForce", FWin_bTEMPDebugLightForce ? 1 : 0 );
 		oSettings.WriteCustomInt( "Debug", "WireCullNone", FWin_bTEMPDebugCullNone ? 1 : 0 );
+		oSettings.WriteCustomInt( "Debug", "ViewBounds", _bViewBounds ? 1 : 0 );
+		oSettings.WriteCustomInt( "Debug", "DebugAI", _bDebugAI ? 1 : 0 );
 	}
 	oSettings.WriteCustomFloat( "Audio", "Volume2D", FAudio_f2DVolumeScale );
 	oSettings.WriteCustomFloat( "Audio", "MinDistanceFraction", FAudio_fMinDistanceFraction );
 	oSettings.WriteCustomString( "Input", "Backend", _InputBackendName( _eInputBackend ) );
+	oSettings.WriteCustomFloat( "Mouse", "Sensitivity", Gamepad_fMouseSensitivity );
+	for( int i = 0; i < _MAX_KEY_ACTIONS; ++i ) {
+		oSettings.WriteCustomString( "KEYMAP", _aKeyActions[i].pszName, _aszKeyMap[i] );
+	}
 }
 
 // The launch dialog is built from Win32 controls. The non-Windows builds have
@@ -973,8 +1025,43 @@ static void _AddDialogMode( u32 nWidth, u32 nHeight )
 // Dialog
 // ---------------------------------------------------------------------------
 
+// The launch dialog is one window with a strip of tab buttons across the top.
+// Each page is a group of ordinary child controls; selecting a tab shows one
+// page's controls and hides the others. That works with the same Win32 control
+// classes on Windows and on the SDL3 launcher shim, which only has STATIC,
+// BUTTON, EDIT and COMBOBOX.
+#define _TAB_COUNT		6
+enum {
+	_TAB_VIDEO = 0,
+	_TAB_FILES,
+	_TAB_GAMEPLAY,
+	_TAB_AUDIO,
+	_TAB_INPUT,
+	_TAB_DEBUG
+};
+static const char *_apszTabLabels[_TAB_COUNT] = {
+	"Video", "Files", "Gameplay", "Audio", "Input", "Debug"
+};
+static HWND _ahTabButton[_TAB_COUNT];
+#define _MAX_PAGE_CONTROLS 64
+static HWND _aahPageCtl[_TAB_COUNT][_MAX_PAGE_CONTROLS];
+static int _anPageCtlCount[_TAB_COUNT];
+static int _nActiveTab = _TAB_VIDEO;
+static int _nPageBeingBuilt = -1;	// controls created now belong to this page, -1 = fixed
 
-static void _AddLabel( HWND hwndParent, int nX, int nY, int nW, int nH, const char *pszText )
+static HWND _TrackPageControl( HWND hwnd )
+{
+	if( hwnd && _nPageBeingBuilt >= 0 && _nPageBeingBuilt < _TAB_COUNT ) {
+		int n = _anPageCtlCount[_nPageBeingBuilt];
+		if( n < _MAX_PAGE_CONTROLS ) {
+			_aahPageCtl[_nPageBeingBuilt][n] = hwnd;
+			_anPageCtlCount[_nPageBeingBuilt] = n + 1;
+		}
+	}
+	return hwnd;
+}
+
+static HWND _AddLabel( HWND hwndParent, int nX, int nY, int nW, int nH, const char *pszText )
 {
 	HWND hwnd = CreateWindowEx( 0, "STATIC", pszText,
 		WS_CHILD | WS_VISIBLE | SS_LEFT,
@@ -982,6 +1069,7 @@ static void _AddLabel( HWND hwndParent, int nX, int nY, int nW, int nH, const ch
 	if( hwnd ) {
 		SetWindowPos( hwnd, HWND_TOP, nX, nY, nW, nH, SWP_NOZORDER | SWP_NOACTIVATE );
 	}
+	return _TrackPageControl( hwnd );
 }
 
 static void _GetCtrlText( HWND hwndDlg, int nID, char *pszDest, int nDestLen )
@@ -1011,20 +1099,22 @@ static void _OnBrowseMasterFile( HWND hwndDlg )
 	}
 }
 
-static void _OnBrowseScreenshotDir( HWND hwndDlg )
+static BOOL _BrowseFolder( HWND hwndDlg, const char *pszTitle, char *pszOut, int nOutLen )
 {
-	char szDir[512] = "";
+	if( !pszOut || nOutLen <= 0 ) return FALSE;
+	pszOut[0] = '\0';
 
 #if defined(MA_LINUX)
-	if( !ma_dlg_GetOpenFolderNameA( szDir, sizeof(szDir), "Select the screenshot directory" ) ) {
-		return;
+	if( !ma_dlg_GetOpenFolderNameA( pszOut, nOutLen, pszTitle ) ) {
+		return FALSE;
 	}
 #else
+	char szDir[512] = "";
 	BROWSEINFOA bi;
 	memset( &bi, 0, sizeof(bi) );
 	bi.hwndOwner	= hwndDlg;
 	bi.pszDisplayName= szDir;
-	bi.lpszTitle	= "Select the screenshot directory";
+	bi.lpszTitle	= pszTitle;
 	bi.ulFlags		= BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
 
 	LPITEMIDLIST pidl = SHBrowseForFolderA( &bi );
@@ -1032,10 +1122,42 @@ static void _OnBrowseScreenshotDir( HWND hwndDlg )
 		SHGetPathFromIDListA( pidl, szDir );
 		CoTaskMemFree( pidl );
 	}
+	strncpy( pszOut, szDir, (size_t)nOutLen - 1 );
+	pszOut[nOutLen - 1] = '\0';
 #endif
-	if( szDir[0] ) {
+	return pszOut[0] != '\0';
+}
+
+static void _OnBrowseScreenshotDir( HWND hwndDlg )
+{
+	char szDir[512];
+	if( _BrowseFolder( hwndDlg, "Select the screenshot directory", szDir, sizeof(szDir) ) ) {
 		SetDlgItemText( hwndDlg, _ID_SSHOTEDIT, szDir );
 	}
+}
+
+static void _OnBrowseModRoot( HWND hwndDlg )
+{
+	char szDir[512];
+	if( _BrowseFolder( hwndDlg, "Select the mods folder", szDir, sizeof(szDir) ) ) {
+		SetDlgItemText( hwndDlg, _ID_MODROOTEDIT, szDir );
+	}
+}
+
+static BOOL _IsChecked( HWND hwndDlg, int nID )
+{
+	HWND hwnd = GetDlgItem( hwndDlg, nID );
+	return hwnd && SendMessage( hwnd, BM_GETCHECK, 0, 0 ) == BST_CHECKED;
+}
+
+static f32 _GetCtrlFloat( HWND hwndDlg, int nID, f32 fDefault )
+{
+	char szTmp[64] = "";
+	_GetCtrlText( hwndDlg, nID, szTmp, sizeof(szTmp) );
+	if( !szTmp[0] ) {
+		return fDefault;
+	}
+	return (f32)atof( szTmp );
 }
 
 // Pull the current control state back into the globals.
@@ -1043,9 +1165,13 @@ static void _ReadControls( HWND hwndDlg )
 {
 	char szTmp[64] = "";
 
+	_bDevMode = _IsChecked( hwndDlg, _ID_DEVMODE );
+
 	_GetCtrlText( hwndDlg, _ID_MASTEREDIT, _szMasterFile, sizeof(_szMasterFile) );
 	_GetCtrlText( hwndDlg, _ID_LEVELEDIT, _szLevelFile, sizeof(_szLevelFile) );
 	_GetCtrlText( hwndDlg, _ID_SSHOTEDIT, _szScreenshotDir, sizeof(_szScreenshotDir) );
+	_GetCtrlText( hwndDlg, _ID_MODROOTEDIT, _szModRoot, sizeof(_szModRoot) );
+	_NormalizeModRoot();
 
 	// The main display stands in for a display that is not connected, and the
 	// ini then keeps the number of that display.
@@ -1083,20 +1209,125 @@ static void _ReadControls( HWND hwndDlg )
 		}
 	}
 
-	HWND hwndFS = GetDlgItem( hwndDlg, _ID_FULLSCREEN );
-	if( hwndFS ) {
-		_bFullscreen = ( SendMessage( hwndFS, BM_GETCHECK, 0, 0 ) == BST_CHECKED );
+	{
+		HWND hwnd = GetDlgItem( hwndDlg, _ID_MOVIESCALING );
+		if( hwnd ) {
+			const LRESULT nSel = SendMessage( hwnd, CB_GETCURSEL, 0, 0 );
+			if( nSel >= 0 && nSel <= 2 ) {
+				FMovie2_nScalingMode = (int)nSel;
+			}
+		}
 	}
 
-	HWND hwndLog = GetDlgItem( hwndDlg, _ID_DEBUGLOG );
-	if( hwndLog ) {
-		_bLogFileEnabled = ( SendMessage( hwndLog, BM_GETCHECK, 0, 0 ) == BST_CHECKED );
+	_GetCtrlText( hwndDlg, _ID_FRAMECAP, szTmp, sizeof(szTmp) );
+	if( szTmp[0] ) {
+		_nFrameRateCap = atoi( szTmp );
+		if( _nFrameRateCap < 0 ) _nFrameRateCap = 0;
+		if( _nFrameRateCap > 1000 ) _nFrameRateCap = 1000;
 	}
 
-	HWND hwndMods = GetDlgItem( hwndDlg, _ID_MODS );
-	if( hwndMods ) {
-		_bModsEnabled = ( SendMessage( hwndMods, BM_GETCHECK, 0, 0 ) == BST_CHECKED );
+	_bFullscreen = _IsChecked( hwndDlg, _ID_FULLSCREEN );
+	_bModsEnabled = _IsChecked( hwndDlg, _ID_MODS );
+	_bLogFileEnabled = _IsChecked( hwndDlg, _ID_DEBUGLOG );
+
+	{
+		f32 f2D = _GetCtrlFloat( hwndDlg, _ID_AUDIO2D, FAudio_f2DVolumeScale );
+		if( f2D < 0.0f ) f2D = 0.0f;
+		if( f2D > 1.0f ) f2D = 1.0f;
+		FAudio_f2DVolumeScale = f2D;
+
+		f32 fMin = _GetCtrlFloat( hwndDlg, _ID_AUDIOMIN, FAudio_fMinDistanceFraction );
+		if( fMin < 0.05f ) fMin = 0.05f;
+		if( fMin > 1.0f ) fMin = 1.0f;
+		FAudio_fMinDistanceFraction = fMin;
 	}
+
+	{
+		HWND hwnd = GetDlgItem( hwndDlg, _ID_INPUTBACKEND );
+		if( hwnd ) {
+			static const FPadio_Backend_e aeBackends[] = {
+				FPADIO_BACKEND_SDL, FPADIO_BACKEND_XINPUT,
+				FPADIO_BACKEND_DIRECTINPUT, FPADIO_BACKEND_AUTO
+			};
+			const LRESULT nSel = SendMessage( hwnd, CB_GETCURSEL, 0, 0 );
+			if( nSel >= 0 && nSel < (LRESULT)( sizeof(aeBackends) / sizeof(aeBackends[0]) ) ) {
+				_eInputBackend = aeBackends[nSel];
+				fpadio_SetBackend( _eInputBackend );
+			}
+		}
+	}
+
+	{
+		f32 fSens = _GetCtrlFloat( hwndDlg, _ID_MOUSESENS, Gamepad_fMouseSensitivity );
+		if( fSens < 0.1f ) fSens = 0.1f;
+		if( fSens > 10.0f ) fSens = 10.0f;
+		Gamepad_fMouseSensitivity = fSens;
+	}
+
+	_bPlayerDeath = _IsChecked( hwndDlg, _ID_PLAYERDEATH );
+	_bViewBounds = _IsChecked( hwndDlg, _ID_VIEWBOUNDS );
+	_bDebugAI = _IsChecked( hwndDlg, _ID_DEBUGAI );
+	FWin_bTEMPDebugProbes = _IsChecked( hwndDlg, _ID_TEMPPROBES ) ? TRUE : FALSE;
+	FWin_bTEMPDebugLightForce = _IsChecked( hwndDlg, _ID_WIRELIGHT ) ? TRUE : FALSE;
+	FWin_bTEMPDebugCullNone = _IsChecked( hwndDlg, _ID_WIRECULL ) ? TRUE : FALSE;
+
+	for( int i = 0; i < _MAX_KEY_ACTIONS; ++i ) {
+		_GetCtrlText( hwndDlg, _ID_KEYMAP_FIRST + i, _aszKeyMap[i], sizeof(_aszKeyMap[i]) );
+	}
+	_ApplyKeyMap();
+}
+
+// Debug rows are live only while the Developer mode checkbox is ticked. The
+// tab stays visible so the controls can be discovered, but their values are
+// ignored in retail mode and _SaveConfig does not write them.
+static void _UpdateDevControls( HWND hwndDlg )
+{
+	static const int anDevCtlIDs[] = {
+		_ID_LEVELEDIT, _ID_DEBUGLOG, _ID_PLAYERDEATH, _ID_TEMPPROBES, _ID_WIRELIGHT, _ID_WIRECULL,
+		_ID_VIEWBOUNDS, _ID_DEBUGAI
+	};
+	const BOOL bDev = _IsChecked( hwndDlg, _ID_DEVMODE );
+	for( unsigned i = 0; i < sizeof(anDevCtlIDs) / sizeof(anDevCtlIDs[0]); ++i ) {
+		HWND hwnd = GetDlgItem( hwndDlg, anDevCtlIDs[i] );
+		if( hwnd ) {
+			EnableWindow( hwnd, bDev );
+		}
+	}
+}
+
+static void _SelectTab( HWND hwndDlg, int nTab )
+{
+	if( nTab < 0 || nTab >= _TAB_COUNT ) {
+		return;
+	}
+#if defined(MA_LINUX)
+	// One redraw for the whole page switch. Without this every ShowWindow on
+	// the SDL launcher presents a frame, which is ~100 presents per tab click.
+	ma_dlg_BeginUpdate();
+#endif
+	_nActiveTab = nTab;
+	for( int i = 0; i < _TAB_COUNT; ++i ) {
+		if( _ahTabButton[i] ) {
+			char szText[64];
+			if( i == nTab ) {
+				snprintf( szText, sizeof(szText), "[%s]", _apszTabLabels[i] );
+			} else {
+				snprintf( szText, sizeof(szText), "%s", _apszTabLabels[i] );
+			}
+			SetWindowTextA( _ahTabButton[i], szText );
+		}
+	}
+	for( int p = 0; p < _TAB_COUNT; ++p ) {
+		for( int c = 0; c < _anPageCtlCount[p]; ++c ) {
+			ShowWindow( _aahPageCtl[p][c], p == nTab ? SW_SHOW : SW_HIDE );
+		}
+	}
+	_UpdateDevControls( hwndDlg );
+#if defined(MA_LINUX)
+	ma_dlg_EndUpdate();
+#else
+	UpdateWindow( hwndDlg );
+#endif
 }
 
 static BOOL _OnStart( HWND hwndDlg, BOOL bStartDev )
@@ -1120,12 +1351,15 @@ static BOOL _OnStart( HWND hwndDlg, BOOL bStartDev )
 	}
 
 	//R140: only flip to dev after the master-file validation, so a failed
-	//Start Dev leaves the dialog in its original state. In an already-dev run
-	//the visible Debug log checkbox is respected; a retail Start Dev turns the
-	//log on because that checkbox is not shown.
-	if( bStartDev && !_bDevMode ) {
+	//Start Dev leaves the dialog in its original state. Start Dev always
+	//starts development mode with the debug log on; plain Start in
+	//developer mode respects the Debug log checkbox, and plain Start in
+	//retail mode forces the log off no matter what the disabled box shows.
+	if( bStartDev ) {
 		_bDevMode = TRUE;
 		_bLogFileEnabled = TRUE;
+	} else if( !_bDevMode ) {
+		_bLogFileEnabled = FALSE;
 	}
 
 	_SaveConfig();
@@ -1334,8 +1568,16 @@ static LRESULT CALLBACK _DlgProc( HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
 		switch( LOWORD( wParam ) ) {
 		case _ID_BROWSE:		_OnBrowseMasterFile( hwndDlg ); return 0;
 		case _ID_BROWSE_SSHOT:	_OnBrowseScreenshotDir( hwndDlg ); return 0;
+		case _ID_BROWSE_MODROOT: _OnBrowseModRoot( hwndDlg ); return 0;
 		case _ID_EXTRACT_ISO:	_OnExtractIso( hwndDlg ); return 0;
 		case _ID_DISPLAY:		if( HIWORD( wParam ) == CBN_SELCHANGE ) { _OnDisplayChange( hwndDlg ); } return 0;
+		case _ID_DEVMODE:		if( HIWORD( wParam ) == BN_CLICKED ) { _UpdateDevControls( hwndDlg ); } return 0;
+		case _ID_TAB_FIRST + _TAB_VIDEO:	_SelectTab( hwndDlg, _TAB_VIDEO ); return 0;
+		case _ID_TAB_FIRST + _TAB_FILES:	_SelectTab( hwndDlg, _TAB_FILES ); return 0;
+		case _ID_TAB_FIRST + _TAB_GAMEPLAY:	_SelectTab( hwndDlg, _TAB_GAMEPLAY ); return 0;
+		case _ID_TAB_FIRST + _TAB_AUDIO:	_SelectTab( hwndDlg, _TAB_AUDIO ); return 0;
+		case _ID_TAB_FIRST + _TAB_INPUT:	_SelectTab( hwndDlg, _TAB_INPUT ); return 0;
+		case _ID_TAB_FIRST + _TAB_DEBUG:	_SelectTab( hwndDlg, _TAB_DEBUG ); return 0;
 		case _ID_START:		if( _OnStart( hwndDlg, FALSE ) ) { DestroyWindow( hwndDlg ); } return 0;
 		case _ID_START_DEV:	if( _OnStart( hwndDlg, TRUE ) ) { DestroyWindow( hwndDlg ); } return 0;
 		case _ID_CANCEL:		DestroyWindow( hwndDlg ); return 0;
@@ -1368,10 +1610,10 @@ static HWND _AddCombo( HWND hwndDlg, int nID, int nX, int nY, int nW )
 	if( hwnd ) {
 		SetWindowPos( hwnd, HWND_TOP, nX, nY, nW, 24, SWP_NOZORDER | SWP_NOACTIVATE );
 	}
-	return hwnd;
+	return _TrackPageControl( hwnd );
 }
 
-static void _AddButton( HWND hwndDlg, int nID, const char *pszText, int nX, int nY, int nW, int nH )
+static HWND _AddButton( HWND hwndDlg, int nID, const char *pszText, int nX, int nY, int nW, int nH )
 {
 	HWND hwnd = CreateWindowEx( 0, "BUTTON", pszText,
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
@@ -1379,9 +1621,10 @@ static void _AddButton( HWND hwndDlg, int nID, const char *pszText, int nX, int 
 	if( hwnd ) {
 		SetWindowPos( hwnd, HWND_TOP, nX, nY, nW, nH, SWP_NOZORDER | SWP_NOACTIVATE );
 	}
+	return _TrackPageControl( hwnd );
 }
 
-static void _AddEdit( HWND hwndDlg, int nID, const char *pszText, int nX, int nY, int nW )
+static HWND _AddEdit( HWND hwndDlg, int nID, const char *pszText, int nX, int nY, int nW )
 {
 	HWND hwnd = CreateWindowEx( 0, "EDIT", pszText,
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL,
@@ -1390,36 +1633,46 @@ static void _AddEdit( HWND hwndDlg, int nID, const char *pszText, int nX, int nY
 		SetWindowPos( hwnd, HWND_TOP, nX, nY, nW, 24, SWP_NOZORDER | SWP_NOACTIVATE );
 		SendMessage( hwnd, EM_SETSEL, 0, -1 );
 	}
+	return _TrackPageControl( hwnd );
+}
+
+static HWND _AddCheckbox( HWND hwndDlg, int nID, const char *pszText, int nX, int nY, int nW, BOOL bChecked )
+{
+	HWND hwnd = CreateWindowEx( 0, "BUTTON", pszText,
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+		nX, nY, nW, 20, hwndDlg, (HMENU)(INT_PTR)nID, _hInstance, NULL );
+	if( hwnd ) {
+		SendMessage( hwnd, BM_SETCHECK, bChecked ? BST_CHECKED : BST_UNCHECKED, 0 );
+	}
+	return _TrackPageControl( hwnd );
 }
 
 static void _CreateDialogControls( HWND hwndDlg )
 {
-	const int nX = 12, nLabelW = 96, nCtrlX = 112, nCtrlW = 250;
-	int nY = 12;
+	const int nLabelX = 16, nLabelW = 104, nCtrlX = 124;
+	const int nWideW = 380, nBrowseX = 510, nBrowseW = 90;
+	const u32 nDisplay = ( _nDisplay < _cDisplays ) ? _nDisplay : 0;
 
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Master file:" );
-	_AddEdit( hwndDlg, _ID_MASTEREDIT, _szMasterFile, nCtrlX, nY, nCtrlW );
-	_AddButton( hwndDlg, _ID_BROWSE, "Browse...", nCtrlX + nCtrlW + 8, nY, 80, 24 );
-	nY += 32;
+#if defined(MA_LINUX)
+	// Building ~100 controls would otherwise render the dialog after every
+	// checkbox, combo item and SetWindowPos. EndUpdate paints the finished
+	// page once.
+	ma_dlg_BeginUpdate();
+#endif
 
-	// Dev rows (with the Debug log checkbox below): only in development mode
-	// (-dev / autorun). Retail boots clean; _ReadControls keeps the stored
-	// values for the hidden controls.
-	if( _bDevMode ) {
-		_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Level / file:" );
-		_AddEdit( hwndDlg, _ID_LEVELEDIT, _szLevelFile, nCtrlX, nY, nCtrlW );
-		nY += 32;
+	// Tab strip. Fixed controls are created with _nPageBeingBuilt at -1 so
+	// _SelectTab leaves them visible on every page.
+	_nPageBeingBuilt = -1;
+	for( int i = 0; i < _TAB_COUNT; ++i ) {
+		_ahTabButton[i] = _AddButton( hwndDlg, _ID_TAB_FIRST + i, _apszTabLabels[i],
+			12 + i * 104, 12, 100, 28 );
 	}
 
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Screenshots:" );
-	_AddEdit( hwndDlg, _ID_SSHOTEDIT, _szScreenshotDir, nCtrlX, nY, nCtrlW );
-	_AddButton( hwndDlg, _ID_BROWSE_SSHOT, "Browse...", nCtrlX + nCtrlW + 8, nY, 80, 24 );
-	nY += 32;
-
-	const u32 nDisplay = ( _nDisplay < _cDisplays ) ? _nDisplay : 0;
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Display:" );
+	// --- Video -----------------------------------------------------------
+	_nPageBeingBuilt = _TAB_VIDEO;
+	_AddLabel( hwndDlg, nLabelX, 58, nLabelW, 20, "Display:" );
 	{
-		HWND hwnd = _AddCombo( hwndDlg, _ID_DISPLAY, nCtrlX, nY, 200 );
+		HWND hwnd = _AddCombo( hwndDlg, _ID_DISPLAY, nCtrlX, 54, 220 );
 		for( u32 i = 0; i < _cDisplays; i++ ) {
 			char szText[48];
 			snprintf( szText, sizeof(szText), "%u: %u x %u%s", i, _aDisplays[i].nWidth, _aDisplays[i].nHeight,
@@ -1428,51 +1681,33 @@ static void _CreateDialogControls( HWND hwndDlg )
 		}
 		SendMessage( hwnd, CB_SETCURSEL, nDisplay, 0 );
 	}
-	{
-		HWND hwnd = CreateWindowEx( 0, "BUTTON", "Fullscreen",
-			WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-			nCtrlX + 208, nY + 2, 100, 20, hwndDlg, (HMENU)(INT_PTR)_ID_FULLSCREEN, _hInstance, NULL );
-		if( hwnd ) {
-			SendMessage( hwnd, BM_SETCHECK, _bFullscreen ? BST_CHECKED : BST_UNCHECKED, 0 );
-		}
-	}
-	nY += 32;
+	_AddCheckbox( hwndDlg, _ID_FULLSCREEN, "Fullscreen", 354, 56, 140, _bFullscreen );
 
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Resolution:" );
+	_AddLabel( hwndDlg, nLabelX, 94, nLabelW, 20, "Resolution:" );
 	{
 		const _ModeEntry_t Saved = { _nScreenWidth, _nScreenHeight };
-		_FillModeList( _AddCombo( hwndDlg, _ID_WIDTH, nCtrlX, nY, 200 ), _aDisplays[nDisplay], Saved );
+		_FillModeList( _AddCombo( hwndDlg, _ID_WIDTH, nCtrlX, 90, 180 ), _aDisplays[nDisplay], Saved );
 	}
-	_AddLabel( hwndDlg, nCtrlX + 208, nY + 4, 48, 20, "MSAA:" );
+	_AddLabel( hwndDlg, 314, 94, 50, 20, "MSAA:" );
 	{
-		const int nMSAAX = nCtrlX + 260;
-		HWND hwnd = CreateWindowEx( 0, "COMBOBOX", "",
-			WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
-			nMSAAX, nY, 62, 120, hwndDlg, (HMENU)(INT_PTR)_ID_MSAA, _hInstance, NULL );
-		if( hwnd ) {
-			SetWindowPos( hwnd, HWND_TOP, nMSAAX, nY, 62, 24, SWP_NOZORDER | SWP_NOACTIVATE );
-			static const u32 aMSAA[] = { 0, 2, 4, 8, 16 };
-			static const char *aszMSAA[] = { "Off", "2x", "4x", "8x", "16x" };
-			int nSel = 0;
-			for( int i = 0; i < 5; i++ ) {
-				SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)aszMSAA[i] );
-				if( aMSAA[i] == _nMSAA ) {
-					nSel = i;
-				}
+		HWND hwnd = _AddCombo( hwndDlg, _ID_MSAA, 364, 90, 80 );
+		static const u32 aMSAA[] = { 0, 2, 4, 8, 16 };
+		static const char *aszMSAA[] = { "Off", "2x", "4x", "8x", "16x" };
+		int nSel = 0;
+		for( int i = 0; i < 5; ++i ) {
+			SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)aszMSAA[i] );
+			if( aMSAA[i] == _nMSAA ) {
+				nSel = i;
 			}
-			SendMessage( hwnd, CB_SETCURSEL, nSel, 0 );
 		}
+		SendMessage( hwnd, CB_SETCURSEL, nSel, 0 );
 	}
-	nY += 32;
 
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Colour depth:" );
+	_AddLabel( hwndDlg, nLabelX, 130, nLabelW, 20, "Colour depth:" );
 	{
-		HWND hwnd = CreateWindowEx( 0, "COMBOBOX", "",
-			WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
-			nCtrlX, nY, 100, 120, hwndDlg, (HMENU)(INT_PTR)_ID_COLORBITS, _hInstance, NULL );
-		SetWindowPos( hwnd, HWND_TOP, nCtrlX, nY, 100, 24, SWP_NOZORDER | SWP_NOACTIVATE );
+		HWND hwnd = _AddCombo( hwndDlg, _ID_COLORBITS, nCtrlX, 126, 100 );
 		static const u32 aBits[] = { 32, 24, 16 };
-		for( int i = 0; i < 3; i++ ) {
+		for( int i = 0; i < 3; ++i ) {
 			char szText[16];
 			snprintf( szText, sizeof(szText), "%u-bit", aBits[i] );
 			SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)szText );
@@ -1481,40 +1716,145 @@ static void _CreateDialogControls( HWND hwndDlg )
 			}
 		}
 	}
-	if( _bDevMode ) {
-		// Debug log: the file beside the exe (see _LOGFILE_DEFAULT). The saved
-		// Debug/LogFile value seeds it; the choice is re-applied right after the
-		// dialog closes, so ticking it here turns logging on for this session.
-		HWND hwnd = CreateWindowEx( 0, "BUTTON", "Debug log file",
-			WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-			nCtrlX + 112, nY + 2, 130, 20, hwndDlg, (HMENU)(INT_PTR)_ID_DEBUGLOG, _hInstance, NULL );
-		if( hwnd ) {
-			SendMessage( hwnd, BM_SETCHECK, _bLogFileEnabled ? BST_CHECKED : BST_UNCHECKED, 0 );
-		}
-	}
-	nY += 32;
-
-	_AddLabel( hwndDlg, nX, nY + 4, nLabelW, 20, "Mods:" );
+	_AddLabel( hwndDlg, 240, 130, 80, 20, "Frame cap:" );
 	{
-		HWND hwnd = CreateWindowEx( 0, "BUTTON", "Enable mod loading (scan mods/)",
-			WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-			nCtrlX, nY + 2, 250, 20, hwndDlg, (HMENU)(INT_PTR)_ID_MODS, _hInstance, NULL );
-		if( hwnd ) {
-			SendMessage( hwnd, BM_SETCHECK, _bModsEnabled ? BST_CHECKED : BST_UNCHECKED, 0 );
-		}
+		char szText[24];
+		snprintf( szText, sizeof(szText), "%d", (int)_nFrameRateCap );
+		_AddEdit( hwndDlg, _ID_FRAMECAP, szText, 324, 126, 70 );
 	}
-	nY += 32;
+	_AddLabel( hwndDlg, 404, 130, 180, 20, "fps (0 = no limit)" );
 
-	_AddLabel( hwndDlg, nX, nY, 420, 20, "" );
+	_AddLabel( hwndDlg, nLabelX, 166, nLabelW, 20, "Movie scaling:" );
+	{
+		HWND hwnd = _AddCombo( hwndDlg, _ID_MOVIESCALING, nCtrlX, 162, 160 );
+		static const char *aszScale[] = { "Fit (letterbox)", "Fill (crop)", "Stretch" };
+		int nSel = 0;
+		for( int i = 0; i < 3; ++i ) {
+			SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)aszScale[i] );
+			if( i == FMovie2_nScalingMode ) {
+				nSel = i;
+			}
+		}
+		SendMessage( hwnd, CB_SETCURSEL, nSel, 0 );
+	}
+	_AddLabel( hwndDlg, 20, 202, 620, 20, "Windowed mode uses the selected resolution; fullscreen uses the same mode." );
+
+	// --- Files -----------------------------------------------------------
+	_nPageBeingBuilt = _TAB_FILES;
+	_AddLabel( hwndDlg, nLabelX, 58, nLabelW, 20, "Master file:" );
+	_AddEdit( hwndDlg, _ID_MASTEREDIT, _szMasterFile, nCtrlX, 54, nWideW );
+	_AddButton( hwndDlg, _ID_BROWSE, "Browse...", nBrowseX, 54, nBrowseW, 24 );
+
+	_AddLabel( hwndDlg, nLabelX, 94, nLabelW, 20, "Screenshots:" );
+	_AddEdit( hwndDlg, _ID_SSHOTEDIT, _szScreenshotDir, nCtrlX, 90, nWideW );
+	_AddButton( hwndDlg, _ID_BROWSE_SSHOT, "Browse...", nBrowseX, 90, nBrowseW, 24 );
+
+	_AddLabel( hwndDlg, nLabelX, 130, nLabelW, 20, "Mods folder:" );
+	_AddEdit( hwndDlg, _ID_MODROOTEDIT, _szModRoot, nCtrlX, 126, nWideW );
+	_AddButton( hwndDlg, _ID_BROWSE_MODROOT, "Browse...", nBrowseX, 126, nBrowseW, 24 );
+
+	_AddCheckbox( hwndDlg, _ID_MODS, "Enable mod loading (scan mods/)", nCtrlX, 162, 300, _bModsEnabled );
+
+	_AddButton( hwndDlg, _ID_EXTRACT_ISO, "Extract from ISO...", nCtrlX, 196, 160, 26 );
+	_AddLabel( hwndDlg, 294, 200, 330, 20, "Extracts into assets/ next to the exe." );
+	_AddLabel( hwndDlg, 20, 238, 620, 20, "Master file is usually assets/mettlearms_xb.mst." );
+
+	// --- Gameplay --------------------------------------------------------
+	_nPageBeingBuilt = _TAB_GAMEPLAY;
+	_AddLabel( hwndDlg, nLabelX, 58, nLabelW, 20, "Level / file:" );
+	_AddEdit( hwndDlg, _ID_LEVELEDIT, _szLevelFile, nCtrlX, 54, nWideW );
+	_AddLabel( hwndDlg, 20, 94, 620, 20, "Level / file is used only in developer mode (Start Dev)." );
+
+	// --- Audio -----------------------------------------------------------
+	_nPageBeingBuilt = _TAB_AUDIO;
+	_AddLabel( hwndDlg, nLabelX, 58, nLabelW, 20, "2D volume:" );
+	{
+		char szText[32];
+		snprintf( szText, sizeof(szText), "%.3f", FAudio_f2DVolumeScale );
+		_AddEdit( hwndDlg, _ID_AUDIO2D, szText, nCtrlX, 54, 100 );
+	}
+	_AddLabel( hwndDlg, 234, 58, 320, 20, "0.0 to 1.0; default 0.30" );
+	_AddLabel( hwndDlg, nLabelX, 94, nLabelW, 20, "Min distance:" );
+	{
+		char szText[32];
+		snprintf( szText, sizeof(szText), "%.3f", FAudio_fMinDistanceFraction );
+		_AddEdit( hwndDlg, _ID_AUDIOMIN, szText, nCtrlX, 90, 100 );
+	}
+	_AddLabel( hwndDlg, 234, 94, 320, 20, "0.05 to 1.0; default 0.20" );
+	_AddLabel( hwndDlg, 20, 130, 620, 20, "Xbox audio levels and talk ducking will be added here as opt-in checkboxes." );
+
+	// --- Input -----------------------------------------------------------
+	_nPageBeingBuilt = _TAB_INPUT;
+	_AddLabel( hwndDlg, nLabelX, 58, nLabelW, 20, "Backend:" );
+	{
+		HWND hwnd = _AddCombo( hwndDlg, _ID_INPUTBACKEND, nCtrlX, 54, 180 );
+		static const FPadio_Backend_e aeBackends[] = {
+			FPADIO_BACKEND_SDL, FPADIO_BACKEND_XINPUT,
+			FPADIO_BACKEND_DIRECTINPUT, FPADIO_BACKEND_AUTO
+		};
+		static const char *aszNames[] = { "SDL3", "XInput", "DirectInput", "Auto" };
+		int nSel = 0;
+		for( int i = 0; i < 4; ++i ) {
+			SendMessage( hwnd, CB_ADDSTRING, 0, (LPARAM)aszNames[i] );
+			if( aeBackends[i] == _eInputBackend ) {
+				nSel = i;
+			}
+		}
+		SendMessage( hwnd, CB_SETCURSEL, nSel, 0 );
+	}
+	_AddLabel( hwndDlg, 314, 58, 220, 20, "SDL3 is the default" );
+
+	_AddLabel( hwndDlg, nLabelX, 94, nLabelW, 20, "Mouse sens.:" );
+	{
+		char szText[32];
+		snprintf( szText, sizeof(szText), "%.3f", Gamepad_fMouseSensitivity );
+		_AddEdit( hwndDlg, _ID_MOUSESENS, szText, nCtrlX, 90, 100 );
+	}
+	_AddLabel( hwndDlg, 234, 94, 320, 20, "0.1 to 10.0; default 1.0" );
+
+	_AddLabel( hwndDlg, 20, 130, 620, 20, "Keyboard bindings (blank = default):" );
+	for( int i = 0; i < _MAX_KEY_ACTIONS; ++i ) {
+		const int nCol = i / 6;
+		const int nRow = i % 6;
+		const int nLX = nCol ? 330 : 20;
+		const int nEX = nCol ? 434 : 124;
+		const int nY = 158 + nRow * 28;
+		_AddLabel( hwndDlg, nLX, nY + 4, 100, 20, _aKeyActions[i].pszLabel );
+		_AddEdit( hwndDlg, _ID_KEYMAP_FIRST + i, _aszKeyMap[i], nEX, nY, 100 );
+	}
+	_AddLabel( hwndDlg, 20, 332, 620, 20, "Names: a letter or digit, Space, Return, LShift, 0xNN, F1..F12." );
+	_AddLabel( hwndDlg, 20, 354, 620, 20, "Blank keeps the default binding; WASD / IJKL / arrows are fixed." );
+
+	// --- Debug -----------------------------------------------------------
+	_nPageBeingBuilt = _TAB_DEBUG;
+	_AddCheckbox( hwndDlg, _ID_DEVMODE, "Developer mode (enable debug options)", 20, 54, 340, _bDevMode );
+	_AddLabel( hwndDlg, 20, 82, 620, 20, "Debug options are saved only in developer mode and ignored in retail." );
+	_AddCheckbox( hwndDlg, _ID_DEBUGLOG, "Debug log file (ma_win_log.txt)", 40, 108, 320, _bLogFileEnabled );
+	_AddCheckbox( hwndDlg, _ID_TEMPPROBES, "Temp probes (wire/orb diagnostics)", 40, 134, 360, FWin_bTEMPDebugProbes ? TRUE : FALSE );
+	_AddCheckbox( hwndDlg, _ID_WIRELIGHT, "Wire light force", 40, 160, 240, FWin_bTEMPDebugLightForce ? TRUE : FALSE );
+	_AddCheckbox( hwndDlg, _ID_WIRECULL, "Wire cull none", 40, 186, 240, FWin_bTEMPDebugCullNone ? TRUE : FALSE );
+	_AddLabel( hwndDlg, 20, 218, 620, 20, "Debug overlays:" );
+	_AddCheckbox( hwndDlg, _ID_VIEWBOUNDS, "View bounds", 40, 244, 220, _bViewBounds );
+	_AddCheckbox( hwndDlg, _ID_DEBUGAI, "Debug AI", 280, 244, 220, _bDebugAI );
+	_AddLabel( hwndDlg, 20, 282, 620, 20, "Gameplay:" );
+	_AddCheckbox( hwndDlg, _ID_PLAYERDEATH, "Player death (off = player never dies)", 40, 308, 420, _bPlayerDeath );
+	_AddLabel( hwndDlg, 40, 334, 600, 20, "Player death is a debug option; retail always leaves player death on." );
+
+	// --- Footer (always visible) ----------------------------------------
+	_nPageBeingBuilt = -1;
 	_hwndStatus = CreateWindowEx( 0, "STATIC", "",
 		WS_CHILD | WS_VISIBLE | SS_LEFT,
-		nX, nY, 420, 20, hwndDlg, (HMENU)(INT_PTR)_ID_STATUS, _hInstance, NULL );
-	nY += 28;
+		16, 590, 628, 20, hwndDlg, (HMENU)(INT_PTR)_ID_STATUS, _hInstance, NULL );
+	_AddButton( hwndDlg, _ID_START, "Start", 390, 622, 90, 30 );
+	_AddButton( hwndDlg, _ID_START_DEV, "Start Dev", 486, 624, 80, 26 );
+	_AddButton( hwndDlg, _ID_CANCEL, "Cancel", 572, 622, 72, 30 );
 
-	_AddButton( hwndDlg, _ID_EXTRACT_ISO, "Extract from ISO...", nX, nY, 140, 26 );
-	_AddButton( hwndDlg, _ID_START, "Start", 160, nY, 80, 26 );
-	_AddButton( hwndDlg, _ID_START_DEV, "Start Dev", 248, nY + 2, 74, 22 );
-	_AddButton( hwndDlg, _ID_CANCEL, "Cancel", 330, nY, 80, 26 );
+	_nActiveTab = _szMasterFile[0] ? _TAB_VIDEO : _TAB_FILES;
+	_SelectTab( hwndDlg, _nActiveTab );
+
+#if defined(MA_LINUX)
+	ma_dlg_EndUpdate();
+#endif
 }
 
 #if !defined(MA_LINUX)
@@ -1546,7 +1886,7 @@ static BOOL _ShowStartupDialog( void )
 		WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
 		"MetalArmsStartup", "Metal Arms",
 		WS_POPUPWINDOW | WS_CAPTION | WS_VISIBLE,
-		CW_USEDEFAULT, CW_USEDEFAULT, 470, 332,
+		CW_USEDEFAULT, CW_USEDEFAULT, 660, 700,
 		NULL, NULL, _hInstance, NULL );
 	if( !hwndDlg ) {
 		return FALSE;
@@ -1621,6 +1961,17 @@ private:
 static BOOL _RunGame( void )
 {
 	_WinTimerResolutionGuard oTimerResolutionGuard;
+
+	// The wire/temp-probe diagnostics are developer-mode only. _LoadConfig
+	// reads saved values so the launcher can show them, but a retail start
+	// must not honour stale ones (the diagnostics line below logs the
+	// effective state).
+	if( !_bDevMode ) {
+		FWin_bTEMPDebugProbes = FALSE;
+		FWin_bTEMPDebugLightForce = FALSE;
+		FWin_bTEMPDebugCullNone = FALSE;
+	}
+
 	{
 		// Derive the game root (directory of the master file, trailing slash)
 		// for loose assets that sit beside the .mst on disc - notably the
@@ -1759,13 +2110,11 @@ static BOOL _RunGame( void )
 	// "Skip Level Select" checkbox. On the non-Windows builds there is no
 	// dialog, so a development start with a Level= in the ini does the same.
 	GameloopParms.bSkipLevelSelect		= ( _bDevMode && _szLevelFile[0] ) ? TRUE : FALSE;
-	GameloopParms.bViewBounds			= FALSE;
-	GameloopParms.bShowFPS				= FALSE;
-	GameloopParms.nAnimPlaybackRate		= gameloop_GetAnimPlaybackRate();
-	GameloopParms.bDrawScreenSafeArea	= FALSE;
+	// Debug overlays are developer-mode only even if a stale ini keeps them on.
+	GameloopParms.bViewBounds			= ( _bDevMode && _bViewBounds ) ? TRUE : FALSE;
 	GameloopParms.nMaxSoundMgrSounds		= GAMELOOP_DEFAULT_MAX_SOUNDS;
-	GameloopParms.bPlayerDeath			= TRUE;
-	GameloopParms.bDebugAI				= FALSE;
+	GameloopParms.bPlayerDeath			= ( _bDevMode && _bPlayerDeath ) ? TRUE : FALSE;
+	GameloopParms.bDebugAI				= ( _bDevMode && _bDebugAI ) ? TRUE : FALSE;
 	GameloopParms.nPlatform				= GAMELOOP_PLATFORM_GC;
 	GameloopParms.pszInputFilename		= _szLevelFile;
 	GameloopParms.pszScreenShotDir		= _szScreenshotDir;
@@ -1779,7 +2128,6 @@ static BOOL _RunGame( void )
 	GameloopParms.bInstallAudio			= TRUE;
 	GameloopParms.nLegServoLevel			= 0;
 	GameloopParms.nArmServoLevel			= 0;
-	GameloopParms.bShowEntityInfo		= FALSE;
 	GameloopParms.bDemoLaunched			= FALSE;
 	GameloopParms.uTimeoutInterval		= 0;
 
@@ -1963,10 +2311,10 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
 	// Command line, case-insensitive tokens; a leading '-' or '/' is ignored:
 	//   autorun  boot straight in, development mode (what it always did)
-	//   dev      development mode: boot-mode chooser, dev menu, dev cheats,
-	//            and the launch dialog's Level jump + Debug log checkbox
+	//   dev      through the launch dialog in development mode (Developer mode
+	//            pre-ticked): dev menu, dev cheats, level jump, debug options
 	//   play     boot straight in, retail mode
-	//   (none)   retail-mode launch dialog: dev rows hidden, debug log off
+	//   (none)   retail-mode launch dialog (developer mode off, debug log off)
 	BOOL bAutoRun = FALSE;
 	_ParseModRootArgument( pszCmdLine );
 	if( pszCmdLine ) {
@@ -1999,9 +2347,9 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 	}
 
 	// The mac port has no launcher window; its check driver boots straight
-	// in. Linux gets the same launch dialog as Windows: without a flag the
-	// dialog runs (XISO extract, resolution, mods, dev mode), and -dev, -play
-	// or -autorun skip it like the Windows flags do.
+	// in. Linux and Windows share the same launch dialog (XISO extract,
+	// resolution, mods, debug options). -play and -autorun boot straight in;
+	// -dev still shows the dialog, with Developer mode pre-ticked.
 #if defined(__APPLE__)
 	bAutoRun = TRUE;
 #endif

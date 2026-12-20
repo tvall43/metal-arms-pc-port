@@ -310,6 +310,11 @@ BOOL ShowWindow( HWND hWnd, int nCmdShow )
 	_Window_t *pWin;
 	BOOL bWasVisible;
 
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_ShowWindow( hWnd, nCmdShow );
+	}
+
 	pWin = _FindWindow( hWnd );
 	if( pWin == NULL )
 	{
@@ -383,6 +388,11 @@ BOOL IsIconic( HWND hWnd )
 BOOL IsWindowVisible( HWND hWnd )
 {
 	_Window_t *pWin;
+
+	if( ma_dlg_IsWindow( hWnd ) )
+	{
+		return ma_dlg_IsWindowVisible( hWnd );
+	}
 
 	pWin = _FindWindow( hWnd );
 	return pWin && !(SDL_GetWindowFlags( pWin->pWindow ) & SDL_WINDOW_HIDDEN);

@@ -6,7 +6,7 @@ rebuilt from the original 1.19.1 source drop (`App`, `Lib`, `Exp`, `Plug`,
 widescreen, portable saves, and a number of gameplay/parity repairs verified
 against the retail Xbox build (`default.xbe`).
 
-Current port round: **R166** (`App/ma/win/main_win.cpp`, `MA_PORT_ROUND`).
+Current port round: **R167** (`App/ma/win/main_win.cpp`, `MA_PORT_ROUND`).
 
 ## What this is (and is not)
 
@@ -88,8 +88,22 @@ First run:
    warns if it is not the tested USA release, or if no `default.xbe` is
    present. Alternatively, place your already-extracted disc contents in
    `assets/` so that `mettlearms_xb.mst` sits at its top.
-3. Press play. Profiles live in `saves/profile-*`; an old flat `profile-*` next
-   to the exe is migrated into `saves/` on first start.
+3. Press **Start**. Profiles live in `saves/profile-*`; an old flat `profile-*`
+   next to the exe is migrated into `saves/` on first start.
+
+The launch dialog is organised into six tabs: **Video**, **Files**,
+**Gameplay**, **Audio**, **Input** and **Debug**. It covers the same settings
+as `ma_win.ini` (resolution, colour depth, MSAA, fullscreen, display, frame cap
+and movie scaling; master file, screenshot folder, mods folder and loading;
+developer-mode level; audio mix; controller backend, mouse sensitivity and the
+keyboard binding table; and the debug options, including view bounds, debug AI
+and player death). **Start** starts retail mode; **Start Dev** starts
+development mode with the debug log on. On the Debug tab, tick **Developer
+mode** to enable the dev-only controls (debug log, player death, temp probes,
+wire diagnostics, view bounds and debug AI). Developer
+mode is deliberately not stored: tick it for the current dialog or launch with
+`-dev`, and debug settings are written to the ini only while it is ticked.
+Retail always ignores the debug options, and always leaves player death on.
 
 ### Mod profiles (`mods/`)
 
@@ -119,9 +133,9 @@ first, then the stored `[Paths] MasterFile`, then the old flat
 
 | Token | Behavior |
 |---|---|
-| *(none)* | Retail-mode launch dialog (dev rows hidden, no debug log) |
+| *(none)* | Retail-mode launch dialog (Developer mode off, debug options ignored, no debug log) |
 | `play` | Boot straight into the campaign in retail mode |
-| `dev` | Development mode: boot-mode chooser, dev menu, dev cheats, Level jump on the launch dialog |
+| `dev` | Open the launch dialog with Developer mode ticked (dev menu, dev cheats, Level jump, debug options); does not skip the dialog |
 | `autorun` | Development mode, boot straight in (the original vcproj behavior) |
 | `mod <folder>` | Force one runtime profile and enable mod loading for this run (testing; `-mod=...` also works) |
 
@@ -148,7 +162,7 @@ are identical.
 The build logs everything it might need; a report without the log usually
 cannot be diagnosed. Press **Start Dev** in the launcher (development mode with
 logging already on), or run `ma_win.exe dev` and tick **Debug log file** on the
-launch dialog. Play until it happens again in one session if you can, then
+Debug tab. Play until it happens again in one session if you can, then
 quit and attach `ma_win_log.txt` from the game folder. Crashes write their own
 backtrace next to the exe with no flags. File a GitHub issue rather than a
 comment on a download page: issues allow replies and detail, page comments
@@ -164,27 +178,34 @@ supported source yet (see Known gaps).
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
-| `[Video]` | `Width` / `Height` / `ColorBits` | 640 / 480 / 32 | Present backbuffer size |
-| `[Video]` | `Fullscreen` | 0 | 1 = fullscreen |
-| `[Video]` | `MovieScaling` | `fit` | Bink frame scaler: `fit` (aspect-locked, pillars where needed), `fill`, `stretch` |
-| `[Video]` | `MSAA` | 0 | Multisample anti-aliasing: `0` off, or `2`/`4`/`8`/`16` samples; uses the highest level the driver reports at or below the request (also in the launcher) |
-| `[Video]` | `FrameRateCap` | 60 | Frame-rate ceiling while the frame governor is off: the game logic was authored for the Xbox's 60 fps, so that is the default; `0` = uncapped |
-| `[Audio]` | `Volume2D`, `MinDistanceFraction` | engine defaults | Speech/UI volume and 3D sound falloff start |
-| `[Input]` | `Backend` | `SDL` | Controller path: `SDL` (SDL3 gamepad layer, the default), `XInput`, `DirectInput` (the pre-SDL Windows stack, kept for A/B testing and very old setups), or `Auto` (the R158-R165 auto-detect). `SDL3.dll` is imported at startup no matter which backend runs |
-| `[Mouse]` | `Sensitivity` | 1.0 | Mouse-look scale |
-| `[KEYMAP]` | `Jump`, `SelectPrimary`, `SelectSecondary`, `Action`, `Start`, `Back`, `Fire`, `Aim`, `Black`, `White`, `Crouch`, `Melee` | default bindings | Keyboard overrides for the pad action layer; buttons only (WASD / IJKL / arrows are fixed), unknown key names fall back to the default |
-| `[Paths]` | `MasterFile`, `Level`, `ScreenshotDir`, `ModRoot` | auto | Advanced; `MasterFile` is normally not needed. `ModRoot` forces one profile for testing |
-| `[Mods]` | `Enabled` | 0 | Launcher checkbox; 1 scans `mods/` for runtime profiles |
-| `[Debug]` | `LogFile`, `TempProbes`, `WireLightForce`, `WireCullNone` | off | Development-only diagnostics; retail mode ignores them |
+| `[Video]` | `Width` / `Height` / `ColorBits` | 640 / 480 / 32 | Present backbuffer size (Video tab) |
+| `[Video]` | `Fullscreen` | 0 | 1 = fullscreen (Video tab) |
+| `[Video]` | `Display` | 0 | Monitor/adapter index, 0 = main display (Video tab) |
+| `[Video]` | `MovieScaling` | `fit` | Bink frame scaler: `fit` (aspect-locked, pillars where needed), `fill`, `stretch` (Video tab) |
+| `[Video]` | `MSAA` | 0 | Multisample anti-aliasing: `0` off, or `2`/`4`/`8`/`16` samples; uses the highest level the driver reports at or below the request (Video tab) |
+| `[Video]` | `FrameRateCap` | 60 | Frame-rate ceiling while the frame governor is off: the game logic was authored for the Xbox's 60 fps, so that is the default; `0` = uncapped (Video tab) |
+| `[Audio]` | `Volume2D`, `MinDistanceFraction` | engine defaults | Speech/UI volume and 3D sound falloff start (Audio tab) |
+| `[Input]` | `Backend` | `SDL` | Controller path: `SDL` (SDL3 gamepad layer, the default), `XInput`, `DirectInput` (the pre-SDL Windows stack, kept for A/B testing and very old setups), or `Auto` (the R158-R165 auto-detect). `SDL3.dll` is imported at startup no matter which backend runs (Input tab) |
+| `[Mouse]` | `Sensitivity` | 1.0 | Mouse-look scale (Input tab) |
+| `[KEYMAP]` | `Jump`, `SelectPrimary`, `SelectSecondary`, `Action`, `Start`, `Back`, `Fire`, `Aim`, `Black`, `White`, `Crouch`, `Melee` | default bindings | Keyboard overrides for the pad action layer (Input tab); buttons only (WASD / IJKL / arrows are fixed), blank restores the default, unknown key names fall back to the default |
+| `[Paths]` | `MasterFile`, `Level`, `ScreenshotDir`, `ModRoot` | auto | Advanced; `MasterFile` is normally not needed. Files tab edits `MasterFile`, `ScreenshotDir` and `ModRoot`; `Level` (Gameplay tab) is a developer-mode direct-start level. `ModRoot` forces one profile for testing |
+| `[Mods]` | `Enabled` | 0 | Files tab checkbox; 1 scans `mods/` for runtime profiles |
+| `[Debug]` | `LogFile`, `TempProbes`, `WireLightForce`, `WireCullNone`, `ViewBounds`, `DebugAI` | off | Debug tab options; editable only with Developer mode ticked, saved only in that mode, and ignored in retail. `ViewBounds` draws wireframe mesh/sprite bounds; `DebugAI` opens the AI debug menu |
+| `[Debug]` | `PlayerDeath` | 1 | Debug tab: `1` = player death enabled, `0` = player never dies. Editable only with Developer mode ticked, saved only in that mode, and ignored in retail (retail always forces player death on) |
 
 `MSAA` is requested, not forced: `4` uses 4x only if the driver reports it,
 otherwise the highest smaller level, and `0` stays off. With MSAA enabled,
 movies are presented through an off-screen texture because a multisampled D3D8
 back buffer cannot be locked; that switch is automatic. Default is off.
 
-The launcher shows the same setting next to Resolution. Its **Start Dev**
-button starts in development mode with the log enabled, for machines where
-adding a `-dev` argument is awkward.
+The launcher edits these settings in six tabs: **Video**, **Files**,
+**Gameplay**, **Audio**, **Input** and **Debug**. MSAA sits next to Resolution
+on the Video tab; the footer's **Extract from ISO** and **Start** stay
+available on every tab. **Start Dev** starts in development mode with the log
+enabled. Developer mode on the Debug tab is per-session (not saved) and
+enables the debug controls; `-dev` opens the launcher with it already ticked.
+Debug values are written to the ini only while Developer mode is ticked, and a
+retail start ignores them even if an old ini still has them on.
 
 On a screen wider than 4:3, the 3D view keeps the console's vertical field of
 view and widens the horizontal one (the sniper scope zooms from the camera's
@@ -223,6 +244,10 @@ cropped the top and bottom instead.
   match the Wine run.
 - The in-tree Bink decoder has been validated on both native Windows and Wine
   (loading screens, 44.1 kHz campaign intros and 22.05 kHz logos).
+- R167's six-tab launcher was smoke-tested locally under Xvfb (Linux x86_64)
+  and Wine 10 (Windows O2 build): tabs switch, Developer mode gates the debug
+  controls, settings save/reload, and `-dev` pre-ticks Developer mode. That is
+  emulation, not real-hardware gameplay validation of the new options.
 
 ## Building
 
@@ -263,7 +288,7 @@ cmake --build build -j8
 - The engine (`Lib/Fang2/dx`) drives D3D8 directly. On modern Windows the game
   runs fine through any D3D8-capable path; on Linux/Wine it runs WineD3D.
 
-### Linux build (x86_64 and aarch64, in progress)
+### Linux build (x86_64 and aarch64)
 
 The Linux build runs the same 64-bit port as the fork's macOS build: D3D8 goes
 through DXVK native on Vulkan, the window/input/audio layer is SDL3
@@ -287,10 +312,10 @@ cmake --build build/linux -j8
 `build/linux/metalarms` links `libSDL3.so.0` and the two DXVK libraries, with
 RUNPATH `$ORIGIN`; the release zip ships `libdxvk_d3d8.so.0` and
 `libdxvk_d3d9.so.0` next to the binary. Run `./metalarms` for the launcher
-(same dialog as Windows: extract a disc image, master file, resolution and
-display, MSAA, fullscreen, mods, debug log, Start / Start Dev), or `-play`
-or `autorun` to skip it (`-dev` opens the same launcher in development mode).
-Profiling symbols are kept, so a crash address resolves with
+(same six-tab dialog as Windows: Video, Files, Gameplay, Audio, Input and
+Debug, with ISO extraction, Start and Start Dev in the footer). `-play` and
+`-autorun` boot straight in; `-dev` opens the launcher with Developer mode
+ticked. Profiling symbols are kept, so a crash address resolves with
 `addr2line -f -e metalarms 0x<address>`.
 
 The same tree builds for aarch64 Linux: point CMake at an aarch64 toolchain
