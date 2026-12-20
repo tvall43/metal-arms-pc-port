@@ -519,6 +519,12 @@ static s32  _nFrameRateCap		= 60;	// frames per second while the governor is off
 static BOOL _bPlayerDeath		= TRUE;	// debug: off = player never dies
 static BOOL _bViewBounds		= GAMELOOP_DEFAULT_VIEW_BOUNDS;
 static BOOL _bDebugAI			= FALSE;
+// Debug weapon toggle: the pre-R129 Scatter Blaster applied the whole damage
+// profile to every pellet. Off keeps the retail one-representative-pellet
+// grouping. The stored setting survives between runs; the global the weapon
+// reads is gated to developer mode in _RunGame.
+static BOOL _bBrokenScatterBlaster = FALSE;
+BOOL MA_bBrokenScatterBlaster	= FALSE;
 
 // Control identifiers.
 #define _ID_MASTEREDIT		1000
@@ -558,6 +564,7 @@ static BOOL _bDebugAI			= FALSE;
 #define _ID_TEMPPROBES		1058
 #define _ID_WIRELIGHT		1059
 #define _ID_WIRECULL		1060
+#define _ID_BROKENSCATTER	1061
 
 static HWND _hwndStatus = NULL;
 static BOOL _bStartRequested = FALSE;
@@ -807,6 +814,8 @@ static void _LoadConfig( void )
 	_bPlayerDeath = oSettings.ReadCustomInt( "Debug", "PlayerDeath", 1 ) ? TRUE : FALSE;
 	_bViewBounds = oSettings.ReadCustomInt( "Debug", "ViewBounds", GAMELOOP_DEFAULT_VIEW_BOUNDS ) ? TRUE : FALSE;
 	_bDebugAI = oSettings.ReadCustomInt( "Debug", "DebugAI", 0 ) ? TRUE : FALSE;
+	_bBrokenScatterBlaster = oSettings.ReadCustomInt( "Debug", "BrokenScatterBlaster", 0 ) ? TRUE : FALSE;
+	MA_bBrokenScatterBlaster = ( _bDevMode && _bBrokenScatterBlaster ) ? TRUE : FALSE;
 	//R62: the R45-R61 invisibility-hunt probes are opt-in (see ma_winDlg.cpp).
 	FWin_bTEMPDebugProbes = oSettings.ReadCustomInt( "Debug", "TempProbes", 0 ) ? TRUE : FALSE;
 	//R68: forces only the diffuse (light) pass of the watched meshes to flat white.
@@ -896,6 +905,7 @@ static void _SaveConfig( void )
 		oSettings.WriteCustomInt( "Debug", "WireCullNone", FWin_bTEMPDebugCullNone ? 1 : 0 );
 		oSettings.WriteCustomInt( "Debug", "ViewBounds", _bViewBounds ? 1 : 0 );
 		oSettings.WriteCustomInt( "Debug", "DebugAI", _bDebugAI ? 1 : 0 );
+		oSettings.WriteCustomInt( "Debug", "BrokenScatterBlaster", _bBrokenScatterBlaster ? 1 : 0 );
 	}
 	oSettings.WriteCustomFloat( "Audio", "Volume2D", FAudio_f2DVolumeScale );
 	oSettings.WriteCustomFloat( "Audio", "MinDistanceFraction", FAudio_fMinDistanceFraction );
@@ -1270,6 +1280,7 @@ static void _ReadControls( HWND hwndDlg )
 	FWin_bTEMPDebugProbes = _IsChecked( hwndDlg, _ID_TEMPPROBES ) ? TRUE : FALSE;
 	FWin_bTEMPDebugLightForce = _IsChecked( hwndDlg, _ID_WIRELIGHT ) ? TRUE : FALSE;
 	FWin_bTEMPDebugCullNone = _IsChecked( hwndDlg, _ID_WIRECULL ) ? TRUE : FALSE;
+	_bBrokenScatterBlaster = _IsChecked( hwndDlg, _ID_BROKENSCATTER ) ? TRUE : FALSE;
 
 	for( int i = 0; i < _MAX_KEY_ACTIONS; ++i ) {
 		_GetCtrlText( hwndDlg, _ID_KEYMAP_FIRST + i, _aszKeyMap[i], sizeof(_aszKeyMap[i]) );
@@ -1284,7 +1295,7 @@ static void _UpdateDevControls( HWND hwndDlg )
 {
 	static const int anDevCtlIDs[] = {
 		_ID_LEVELEDIT, _ID_DEBUGLOG, _ID_PLAYERDEATH, _ID_TEMPPROBES, _ID_WIRELIGHT, _ID_WIRECULL,
-		_ID_VIEWBOUNDS, _ID_DEBUGAI
+		_ID_VIEWBOUNDS, _ID_DEBUGAI, _ID_BROKENSCATTER
 	};
 	const BOOL bDev = _IsChecked( hwndDlg, _ID_DEVMODE );
 	for( unsigned i = 0; i < sizeof(anDevCtlIDs) / sizeof(anDevCtlIDs[0]); ++i ) {
@@ -1839,6 +1850,9 @@ static void _CreateDialogControls( HWND hwndDlg )
 	_AddLabel( hwndDlg, 20, 282, 620, 20, "Gameplay:" );
 	_AddCheckbox( hwndDlg, _ID_PLAYERDEATH, "Player death (off = player never dies)", 40, 308, 420, _bPlayerDeath );
 	_AddLabel( hwndDlg, 40, 334, 600, 20, "Player death is a debug option; retail always leaves player death on." );
+	_AddLabel( hwndDlg, 20, 366, 620, 20, "Weapons:" );
+	_AddCheckbox( hwndDlg, _ID_BROKENSCATTER, "Broken OP Scatter Blaster (full damage per pellet)", 40, 392, 420, _bBrokenScatterBlaster );
+	_AddLabel( hwndDlg, 40, 418, 600, 20, "Pre-R129 behavior: every pellet applies full damage. Off = retail grouping." );
 
 	// --- Footer (always visible) ----------------------------------------
 	_nPageBeingBuilt = -1;
@@ -2130,6 +2144,10 @@ static BOOL _RunGame( void )
 	GameloopParms.nArmServoLevel			= 0;
 	GameloopParms.bDemoLaunched			= FALSE;
 	GameloopParms.uTimeoutInterval		= 0;
+
+	// The broken scatter blaster is a developer-mode option; retail always uses
+	// the retail one-representative-pellet grouping.
+	MA_bBrokenScatterBlaster = ( _bDevMode && _bBrokenScatterBlaster ) ? TRUE : FALSE;
 
 	//R139: _LoadConfig() runs before fang_Init(); re-apply the request here so
 	//module startup cannot have cleared it.

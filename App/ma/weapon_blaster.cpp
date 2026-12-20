@@ -39,6 +39,10 @@
 #include "fsound.h"
 #include "eparticlepool.h"
 
+// Debug option from the launch dialog ([Debug] BrokenScatterBlaster):
+// the pre-R129 behavior applied the full damage profile to every pellet.
+extern BOOL MA_bBrokenScatterBlaster;
+
 
 static const char *_USER_PROP_FILENAME	= "w_blaster.csv";
 #define _SMOKE_TEXTURE					"tfp1steam01"
@@ -1169,20 +1173,31 @@ void CWeaponBlaster::_ScatterBlast(const CFVec3A& BlastOrigin, const CFVec3A& Bl
 			pHitEntity = CGColl::ExtractEntity( &CollImpact );
 			if( pHitEntity )
 			{
-				// Keep the most central pellet for each entity; damage is applied
-				// once after the loop so point-blank shots don't multiply.
 				const f32 fAlignment = PelletUnitDir_WS.Dot( BlastDirUnit );
-				u32 nHit;
-				for( nHit=0; nHit<nHitCount; ++nHit ) {
-					if( aHits[nHit].pEntity == pHitEntity ) break;
-				}
-				if( nHit < nHitCount || nHitCount < ABSOLUTE_MAX_PELLET_COUNT ) {
-					if( nHit == nHitCount || fAlignment > aHits[nHit].fAlignment ) {
-						if( nHit == nHitCount ) ++nHitCount;
-						aHits[nHit].pEntity = pHitEntity;
-						aHits[nHit].Impact = CollImpact;
-						aHits[nHit].UnitDir = PelletUnitDir_WS;
-						aHits[nHit].fAlignment = fAlignment;
+				if( MA_bBrokenScatterBlaster ) {
+					// Debug: keep every pellet hit, even against the same entity.
+					if( nHitCount < ABSOLUTE_MAX_PELLET_COUNT ) {
+						aHits[nHitCount].pEntity = pHitEntity;
+						aHits[nHitCount].Impact = CollImpact;
+						aHits[nHitCount].UnitDir = PelletUnitDir_WS;
+						aHits[nHitCount].fAlignment = fAlignment;
+						++nHitCount;
+					}
+				} else {
+					// Keep the most central pellet for each entity; damage is applied
+					// once after the loop so point-blank shots don't multiply.
+					u32 nHit;
+					for( nHit=0; nHit<nHitCount; ++nHit ) {
+						if( aHits[nHit].pEntity == pHitEntity ) break;
+					}
+					if( nHit < nHitCount || nHitCount < ABSOLUTE_MAX_PELLET_COUNT ) {
+						if( nHit == nHitCount || fAlignment > aHits[nHit].fAlignment ) {
+							if( nHit == nHitCount ) ++nHitCount;
+							aHits[nHit].pEntity = pHitEntity;
+							aHits[nHit].Impact = CollImpact;
+							aHits[nHit].UnitDir = PelletUnitDir_WS;
+							aHits[nHit].fAlignment = fAlignment;
+						}
 					}
 				}
 			}
@@ -1197,13 +1212,16 @@ void CWeaponBlaster::_ScatterBlast(const CFVec3A& BlastOrigin, const CFVec3A& Bl
 	}
 	for( u32 nHit=0; nHit<nHitCount; ++nHit ) {
 		_RetailHit_t &Hit = aHits[nHit];
-		// main.dol 0x801ef954-0x801efa8c: centrality times cubic distance falloff.
-		f32 fCentrality = 200.0f * (Hit.fAlignment - 0.995f);
-		FMATH_CLAMP_UNIT_FLOAT( fCentrality );
-		f32 fRangeIntensity = 1.0f - BlastOrigin.Dist( Hit.Impact.ImpactPoint ) / m_pUserProps->fMaxLiveRange;
-		FMATH_CLAMP_UNIT_FLOAT( fRangeIntensity );
-		f32 fIntensity = fCentrality * fRangeIntensity * fRangeIntensity * fRangeIntensity;
-		if( fIntensity <= 0.0f ) continue;
+		f32 fIntensity = 1.0f;	// debug: full damage per pellet
+		if( !MA_bBrokenScatterBlaster ) {
+			// main.dol 0x801ef954-0x801efa8c: centrality times cubic distance falloff.
+			f32 fCentrality = 200.0f * (Hit.fAlignment - 0.995f);
+			FMATH_CLAMP_UNIT_FLOAT( fCentrality );
+			f32 fRangeIntensity = 1.0f - BlastOrigin.Dist( Hit.Impact.ImpactPoint ) / m_pUserProps->fMaxLiveRange;
+			FMATH_CLAMP_UNIT_FLOAT( fRangeIntensity );
+			fIntensity = fCentrality * fRangeIntensity * fRangeIntensity * fRangeIntensity;
+			if( fIntensity <= 0.0f ) continue;
+		}
 
 		CDamageForm *pDamageForm = CDamage::GetEmptyDamageFormFromPool();
 		if( !pDamageForm ) continue;

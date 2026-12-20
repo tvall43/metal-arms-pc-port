@@ -100,10 +100,11 @@ keyboard binding table; and the debug options, including view bounds, debug AI
 and player death). **Start** starts retail mode; **Start Dev** starts
 development mode with the debug log on. On the Debug tab, tick **Developer
 mode** to enable the dev-only controls (debug log, player death, temp probes,
-wire diagnostics, view bounds and debug AI). Developer
-mode is deliberately not stored: tick it for the current dialog or launch with
-`-dev`, and debug settings are written to the ini only while it is ticked.
-Retail always ignores the debug options, and always leaves player death on.
+wire diagnostics, view bounds, debug AI and broken OP Scatter Blaster).
+Developer mode is deliberately not stored: tick it for the current dialog or
+launch with `-dev`, and debug settings are written to the ini only while it is
+ticked. Retail always ignores the debug options, and always leaves player
+death on.
 
 ### Mod profiles (`mods/`)
 
@@ -190,7 +191,7 @@ supported source yet (see Known gaps).
 | `[KEYMAP]` | `Jump`, `SelectPrimary`, `SelectSecondary`, `Action`, `Start`, `Back`, `Fire`, `Aim`, `Black`, `White`, `Crouch`, `Melee` | default bindings | Keyboard overrides for the pad action layer (Input tab); buttons only (WASD / IJKL / arrows are fixed), blank restores the default, unknown key names fall back to the default |
 | `[Paths]` | `MasterFile`, `Level`, `ScreenshotDir`, `ModRoot` | auto | Advanced; `MasterFile` is normally not needed. Files tab edits `MasterFile`, `ScreenshotDir` and `ModRoot`; `Level` (Gameplay tab) is a developer-mode direct-start level. `ModRoot` forces one profile for testing |
 | `[Mods]` | `Enabled` | 0 | Files tab checkbox; 1 scans `mods/` for runtime profiles |
-| `[Debug]` | `LogFile`, `TempProbes`, `WireLightForce`, `WireCullNone`, `ViewBounds`, `DebugAI` | off | Debug tab options; editable only with Developer mode ticked, saved only in that mode, and ignored in retail. `ViewBounds` draws wireframe mesh/sprite bounds; `DebugAI` opens the AI debug menu |
+| `[Debug]` | `LogFile`, `TempProbes`, `WireLightForce`, `WireCullNone`, `ViewBounds`, `DebugAI`, `BrokenScatterBlaster` | off | Debug tab options; editable only with Developer mode ticked, saved only in that mode, and ignored in retail. `ViewBounds` draws wireframe mesh/sprite bounds; `DebugAI` opens the AI debug menu. `BrokenScatterBlaster` restores pre-R129 full damage per pellet (off keeps retail one-representative-pellet grouping) |
 | `[Debug]` | `PlayerDeath` | 1 | Debug tab: `1` = player death enabled, `0` = player never dies. Editable only with Developer mode ticked, saved only in that mode, and ignored in retail (retail always forces player death on) |
 
 `MSAA` is requested, not forced: `4` uses 4x only if the driver reports it,
